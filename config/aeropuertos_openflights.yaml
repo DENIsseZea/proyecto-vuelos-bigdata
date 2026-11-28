@@ -1,0 +1,18 @@
+# Fuente: OpenFlights airports.dat (sin encabezado). Aporta coordenadas y zona horaria (Olson) por codigo IATA.
+nombre: aeropuertos_openflights
+ruta: raw/airports/airports.dat
+formato: csv
+encabezado: false
+valor_nulo: "\\N"
+columnas_origen: [of_id, name, city, country, iata, icao, lat, lon, alt, tz_offset, dst, tz_olson, tipo, fuente]
+columnas:
+  iata: {a: iata_code, tipo: texto}
+  name: airport_name
+  city: city
+  country: country
+  lat: {a: latitude, tipo: decimal, rango: [-90, 90]}
+  lon: {a: longitude, tipo: decimal, rango: [-180, 180]}
+  tz_olson: timezone
+exigir_no_nulos: [iata_code, timezone]
+llave_unica: [iata_code]
+deduplicar: true

@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Retrasos de vuelos en EE. UU.</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&display=swap">
+<style>
+:root{--bg:#eceff3;--panel:#fff;--ink:#172033;--muted:#5b6578;--line:#cfd5de;--ok:#1f8a70;--bad:#c8443f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 "IBM Plex Sans",system-ui,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:28px 20px 48px}
+h1{font-size:clamp(28px,4.4vw,46px);line-height:1.1;font-weight:600;margin:0 0 8px;max-width:22ch}
+.sub{color:var(--muted);max-width:62ch;margin:0 0 24px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+button{font:inherit;padding:6px 14px;border:1px solid var(--ink);background:var(--panel);color:var(--ink);border-radius:4px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:#fff}
+button:focus-visible{outline:3px solid #4a7bd0;outline-offset:2px}
+.leyenda{margin-left:auto;display:flex;align-items:center;gap:8px;color:var(--muted);font-size:14px}
+.grad{width:140px;height:10px;border-radius:5px;background:linear-gradient(90deg,#1f8a70,#e0a030,#c8443f)}
+#map{height:520px;border-radius:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px;margin-top:16px}
+.grid h2{font-size:17px;font-weight:600;margin:0 0 2px}
+.grid p{margin:0 0 10px;color:var(--muted);font-size:14px}
+.chart{position:relative;height:260px}
+.alto{height:620px}
+.ancho{grid-column:1/-1}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="titular">Cargando datos…</h1>
+  <p class="sub" id="sub"></p>
+
+  <section class="panel" aria-label="Mapa">
+    <div class="bar">
+      <button id="bAero" aria-pressed="true">Aeropuertos</button>
+      <button id="bRutas" aria-pressed="false">Rutas con más retraso</button>
+      <span class="leyenda">10 % <span class="grad"></span> 30 % o más de vuelos retrasados</span>
+    </div>
+    <div id="map"></div>
+  </section>
+
+  <div class="grid">
+    <section class="panel"><h2>Por hora de salida programada</h2><p>El retraso se acumula durante el día.</p><div class="chart"><canvas id="cHora"></canvas></div></section>
+    <section class="panel"><h2>Por mes</h2><p>Verano e invierno pesan más.</p><div class="chart"><canvas id="cMes"></canvas></div></section>
+    <section class="panel"><h2>Por día de la semana</h2><p>&nbsp;</p><div class="chart"><canvas id="cDia"></canvas></div></section>
+    <section class="panel"><h2>Por clima del día en el aeropuerto de origen</h2><p>El clima es diario y de la estación más cercana disponible.</p><div class="chart"><canvas id="cClima"></canvas></div></section>
+    <section class="panel ancho"><h2>Por aerolínea operadora</h2><p>Solo aerolíneas con 1,000 vuelos o más.</p><div class="chart alto"><canvas id="cAero"></canvas></div></section>
+  </div>
+  <footer>Fuente: BTS On-Time Performance, NOAA GHCN-D y OpenFlights. Procesado con Hadoop y Spark.</footer>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+const leer = async n => (await (await fetch(`datos/${n}.jsonl`)).text()).trim().split('\n').map(l => JSON.parse(l));
+const MESES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+const DIAS = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+const CLIMA = {seco:'Seco', lluvia:'Lluvia', nieve:'Nieve', sin_dato:'Sin dato de clima'};
+const PARADAS = [[31,138,112],[224,160,48],[200,68,63]];
+
+function color(p){
+  const t = Math.max(0, Math.min(1, (p - 10) / 20));
+  const i = t < .5 ? 0 : 1, u = t < .5 ? t * 2 : (t - .5) * 2;
+  return 'rgb(' + PARADAS[i].map((a, k) => Math.round(a + (PARADAS[i + 1][k] - a) * u)).join(',') + ')';
+}
+const fmt = n => Number(n).toLocaleString('es-MX');
+
+function barras(id, etiquetas, datos, horizontal){
+  new Chart(document.getElementById(id), {
+    type: 'bar',
+    data: {labels: etiquetas, datasets: [{data: datos, backgroundColor: datos.map(color)}]},
+    options: {
+      indexAxis: horizontal ? 'y' : 'x', maintainAspectRatio: false,
+      plugins: {legend: {display: false}, tooltip: {callbacks: {label: c => c.parsed[horizontal ? 'x' : 'y'] + ' % de retraso'}}},
+      scales: {[horizontal ? 'x' : 'y']: {beginAtZero: true, title: {display: true, text: '% de vuelos con 15 min o más de retraso'}}}
+    }
+  });
+}
+
+(async () => {
+  const [aero, lineas, hora, mes, dia, clima, rutas] = await Promise.all(
+    ['aeropuertos','aerolineas','por_hora','por_mes','por_dia','por_clima','rutas'].map(leer));
+
+  const anio = await leer('por_anio').then(r => r[0]).catch(() => null);
+  const periodo = anio ? (anio.anio_min === anio.anio_max ? anio.anio_min : anio.anio_min + ' a ' + anio.anio_max) : 'el periodo cargado';
+  document.title = 'Retrasos de vuelos en EE. UU., ' + periodo;
+  const total = mes.reduce((s, r) => s + r.vuelos, 0);
+  const tasa = mes.reduce((s, r) => s + r.vuelos * r.pct_retraso, 0) / total;
+  document.getElementById('titular').textContent = `${tasa.toFixed(1)} % de los vuelos llegó con 15 minutos o más de retraso`;
+  document.getElementById('sub').textContent =
+    `Análisis de ${fmt(total)} vuelos comerciales de EE. UU. en ${periodo} (sin cancelados ni desviados). ` +
+    `Un modelo que siempre dijera "a tiempo" acertaría ${(100 - tasa).toFixed(1)} %; ese es el número que el modelo predictivo debe superar.`;
+
+  // Mapa
+  const map = L.map('map').setView([38.5, -96], 4);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 10, attribution: '© OpenStreetMap'}).addTo(map);
+
+  const capaAero = L.layerGroup(aero.map(a =>
+    L.circleMarker([a.lat, a.lon], {radius: 4 + Math.sqrt(a.vuelos) / 40, color: '#172033', weight: 1,
+      fillColor: color(a.pct_retraso), fillOpacity: .8})
+      .bindTooltip(`<b>${a.origin_code}</b><br>${a.pct_retraso} % de ${fmt(a.vuelos)} vuelos`))).addTo(map);
+
+  const top = rutas.slice().sort((a, b) => b.pct_retraso - a.pct_retraso).slice(0, 80);
+  const capaRutas = L.layerGroup(top.map(r =>
+    L.polyline([[r.olat, r.olon], [r.dlat, r.dlon]], {color: color(r.pct_retraso), weight: 2, opacity: .75})
+      .bindTooltip(`<b>${r.origin_code} → ${r.dest_code}</b><br>${r.pct_retraso} % de ${fmt(r.vuelos)} vuelos`)));
+
+  const bA = document.getElementById('bAero'), bR = document.getElementById('bRutas');
+  function modo(rutasOn){
+    bA.setAttribute('aria-pressed', !rutasOn); bR.setAttribute('aria-pressed', rutasOn);
+    rutasOn ? (map.removeLayer(capaAero), capaRutas.addTo(map)) : (map.removeLayer(capaRutas), capaAero.addTo(map));
+  }
+  bA.onclick = () => modo(false); bR.onclick = () => modo(true);
+
+  // Gráficas
+  const ord = (arr, k) => arr.slice().sort((a, b) => a[k] - b[k]);
+  const h = ord(hora, 'dep_hour');   barras('cHora', h.map(r => r.dep_hour + ':00'), h.map(r => r.pct_retraso));
+  const m = ord(mes, 'month');       barras('cMes', m.map(r => MESES[r.month - 1]), m.map(r => r.pct_retraso));
+  const d = ord(dia, 'day_of_week'); barras('cDia', d.map(r => DIAS[r.day_of_week - 1]), d.map(r => r.pct_retraso));
+  barras('cClima', clima.map(r => CLIMA[r.clima] || r.clima), clima.map(r => r.pct_retraso));
+  const l = lineas.slice().sort((a, b) => b.pct_retraso - a.pct_retraso);
+  barras('cAero', l.map(r => `${r.airline_code} ${r.nombre || ''}`.trim()), l.map(r => r.pct_retraso), true);
+})().catch(e => {
+  document.getElementById('titular').textContent = 'No se pudieron cargar los datos';
+  document.getElementById('sub').textContent = 'Abre la página desde un servidor (python3 -m http.server) dentro de la carpeta web, con la subcarpeta datos. Detalle: ' + e.message;
+});
+</script>
+</body>
+</html>

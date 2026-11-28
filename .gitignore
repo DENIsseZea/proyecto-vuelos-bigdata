@@ -1,0 +1,38 @@
+# Credenciales y variables de entorno (NUNCA subir a Git)
+.env
+*.env
+aws/config.env
+
+# Datos crudos, temporales y salidas locales
+datos_raw/
+inbox/*.csv
+inbox/procesados/*
+inbox/fallidos/*
+!inbox/procesados/.gitkeep
+!inbox/fallidos/.gitkeep
+
+# Logs y artefactos de Hadoop / Spark
+logs/*
+!logs/.gitkeep
+*.crc
+_SUCCESS
+metastore_db/
+derby.log
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Node.js (Backend Express)
+node_modules/
+npm-debug.log*
+
+# Archivos del sistema / IDEs
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
