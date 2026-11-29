@@ -15,5 +15,5 @@ done
 sudo dnf install -y -q libgomp >/dev/null 2>&1 || true
 python3 -m venv /home/hadoop/venv
 /home/hadoop/venv/bin/pip install -q --upgrade pip
-/home/hadoop/venv/bin/pip install -q pandas pyarrow lightgbm scikit-learn
+/home/hadoop/venv/bin/pip install -q pandas pyarrow lightgbm scikit-learn pymongo
 aws --version
