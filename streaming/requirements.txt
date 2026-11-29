@@ -1,0 +1,6 @@
+boto3
+pymongo
+pandas
+pyarrow
+requests
+python-dotenv
