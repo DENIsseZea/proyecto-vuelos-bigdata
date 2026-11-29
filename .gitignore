@@ -36,3 +36,10 @@ npm-debug.log*
 Thumbs.db
 .vscode/
 .idea/
+# Salidas del modelo y datos descargados (viven en S3)
+*.parquet
+*.gz
+compartir/
+
+# Basura de Windows
+*:Zone.Identifier
