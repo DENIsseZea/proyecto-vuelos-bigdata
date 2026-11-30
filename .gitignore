@@ -10,7 +10,6 @@ inbox/procesados/*
 inbox/fallidos/*
 !inbox/procesados/.gitkeep
 !inbox/fallidos/.gitkeep
-
 # Logs y artefactos de Hadoop / Spark
 logs/*
 !logs/.gitkeep
@@ -18,7 +17,6 @@ logs/*
 _SUCCESS
 metastore_db/
 derby.log
-
 # Python
 __pycache__/
 *.py[cod]
@@ -26,11 +24,9 @@ __pycache__/
 .venv/
 venv/
 env/
-
 # Node.js (Backend Express)
 node_modules/
 npm-debug.log*
-
 # Archivos del sistema / IDEs
 .DS_Store
 Thumbs.db
@@ -40,7 +36,9 @@ Thumbs.db
 *.parquet
 *.gz
 compartir/
-
 # Basura de Windows
 *:Zone.Identifier
 compartir_vuelos.zip
+# Seguridad y entorno local
+.env.*
+*.pyc
