@@ -7,7 +7,14 @@ const { MongoClient } = require("mongodb");
 
 const PUERTO = 3000;
 const app = express();
-app.use(cors()); // permite llamadas desde el dashboard (otro puerto)
+app.use(cors());
+app.use(express.json());
+
+// el dashboard (carpeta web/) se sirve desde este mismo servidor: http://localhost:3000
+app.use(express.static(path.join(__dirname, "..", "web")));
+
+// direccion de la API de prediccion (FastAPI)
+const API_URL = process.env.API_URL || "http://localhost:8000";
 
 const cliente = new MongoClient(process.env.MONGO_URI);
 let db;
@@ -159,11 +166,38 @@ app.get("/api/tiempo-real", (req, res) => {
     .toArray());
 });
 
+// 8) Resumenes de 2019 (coleccion agregados) para el mapa y las graficas
+const TIPOS = ["aeropuertos", "rutas", "aerolineas", "por_hora", "por_mes", "por_dia", "por_clima", "por_anio"];
+app.get("/api/agregados", (req, res) => {
+  const tipo = req.query.tipo;
+  if (!TIPOS.includes(tipo)) return res.status(400).json({ ms: 0, error: "tipo invalido, usa: " + TIPOS.join(", ") });
+  responder(res, () => db.collection("agregados")
+    .find({ tipo }, { projection: { _id: 0, tipo: 0 } })
+    .toArray());
+});
+
+// 9) Puente a la API de prediccion: asi el dashboard solo habla con este servidor
+app.post("/api/predecir", async (req, res) => {
+  const inicio = Date.now();
+  try {
+    const r = await fetch(API_URL + "/predecir", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(req.body)
+    });
+    const datos = await r.json();
+    if (!r.ok) return res.status(r.status).json({ ms: Date.now() - inicio, error: JSON.stringify(datos.detail || datos) });
+    res.json({ ms: Date.now() - inicio, datos });
+  } catch (err) {
+    res.status(502).json({ ms: Date.now() - inicio, error: "La API de prediccion no responde (" + API_URL + ")" });
+  }
+});
+
 // Conectar a Mongo y luego levantar el servidor
 async function iniciar() {
   await cliente.connect();
   db = cliente.db(process.env.MONGO_DB);
-  app.listen(PUERTO, () => console.log("Backend en http://localhost:" + PUERTO));
+  app.listen(PUERTO, () => console.log("Dashboard y backend en http://localhost:" + PUERTO));
 }
 
 iniciar().catch(err => { console.error("No se pudo conectar a Mongo:", err.message); process.exit(1); });

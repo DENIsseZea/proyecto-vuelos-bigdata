@@ -1,449 +1,268 @@
-// Lógica principal del dashboard: mapa, gráficas, modelo, filtros y tiempo real
-const DIAS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
-const CLIMA = { seco: "Seco", lluvia: "Lluvia", nieve: "Nieve", sin_dato: "Sin dato" };
-const NOMBRES_VAR = {
-  dep_hour: "Hora de salida",
-  airline_code: "Aerolínea",
-  origin_code: "Aeropuerto origen",
-  dest_code: "Aeropuerto destino",
-  prcp_mm: "Precipitación (mm)",
-  crs_elapsed_min: "Duración prog. (min)",
-  day_of_month: "Día del mes",
-  awnd_kmh: "Velocidad viento (km/h)",
-  distance_km: "Distancia (km)",
-  tmax_c: "Temp. máxima (°C)",
-  tmin_c: "Temp. mínima (°C)",
-  snow_mm: "Nieve caída (mm)",
-  snwd_mm: "Nieve acumulada (mm)",
-  day_of_week: "Día de la semana",
-  is_weekend: "Es fin de semana"
+// app.js - Dashboard: todo se pide al backend (mismo servidor, http://localhost:3000)
+
+const DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
+const MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+const CLIMAS = { seco: "Seco", lluvia: "Lluvia", nieve: "Nieve", sin_dato: "Sin dato" };
+const VARIABLES = {
+  origin_code: "Aeropuerto de origen", dest_code: "Aeropuerto de destino", dep_hour: "Hora de salida",
+  prcp_mm: "Lluvia", airline_code: "Aerolínea", day_of_month: "Día del mes", tmax_c: "Temperatura máxima",
+  tmin_c: "Temperatura mínima", day_of_week: "Día de la semana", awnd_kmh: "Viento", snow_mm: "Nieve",
+  snwd_mm: "Nieve acumulada", crs_elapsed_min: "Duración programada", distance_km: "Distancia",
+  origin_lat: "Latitud origen", origin_lon: "Longitud origen", dest_lat: "Latitud destino",
+  dest_lon: "Longitud destino", is_weekend: "Fin de semana"
 };
+const AZUL = "#0d6efd";
 
-// Paleta otoñal: verde bosque -> ámbar calabaza -> rojo arce
-const PARADAS = [[45, 122, 94], [217, 138, 43], [184, 59, 43]];
-const graficas = {};
-let mapa = null;
-let capaAero = null;
-let capaRutas = null;
-let timerTiempoReal = null;
-let pausadoTR = false;
-
-function colorRiesgo(pct) {
-  const t = Math.max(0, Math.min(1, (pct - 10) / 20));
-  const i = t < 0.5 ? 0 : 1;
-  const u = t < 0.5 ? t * 2 : (t - 0.5) * 2;
-  return "rgb(" + PARADAS[i].map((a, k) => Math.round(a + (PARADAS[i + 1][k] - a) * u)).join(",") + ")";
+// ---------------------------------------------------------------- utilidades
+async function pedir(ruta, opciones) {
+  const res = await fetch(ruta, opciones);
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error || "Error " + res.status);
+  return json.datos;
 }
-
-const fmt = n => Number(n).toLocaleString("es-MX");
-const fmtHora = hhmm => {
-  const s = String(hhmm).padStart(4, "0");
-  return `${s.slice(0, 2)}:${s.slice(2)}`;
-};
 
 function mostrarError(msg) {
-  const banner = document.getElementById("errorBanner");
-  if (!msg) {
-    banner.style.display = "none";
-    return;
-  }
-  banner.textContent = msg;
-  banner.style.display = "block";
+  const caja = document.getElementById("error");
+  caja.textContent = msg;
+  caja.classList.toggle("d-none", !msg);
 }
 
-function actualizarPanelTiempos() {
-  const tiempos = Api.obtenerTiempos();
-  const cont = document.getElementById("tiemposLista");
-  cont.innerHTML = Object.values(tiempos)
-    .map(t => `<span class="tiempo-chip"><b>${t.ruta}</b>: ${t.ms} ms (${t.origen})</span>`)
-    .join("");
+const num = n => Number(n).toLocaleString("es-MX");
+const pct = n => Number(n).toFixed(1) + " %";
+const hora = hhmm => String(hhmm).padStart(4, "0").replace(/(\d\d)(\d\d)/, "$1:$2");
+const fecha = f => String(f || "").slice(0, 10);
+
+function colorRetraso(p) {           // p = % de vuelos con retraso
+  if (p < 15) return "#198754";
+  if (p <= 20) return "#ffc107";
+  return "#dc3545";
 }
 
-function dibujarBarras(idCanvas, etiquetas, valores, opciones = {}) {
-  if (graficas[idCanvas]) graficas[idCanvas].destroy();
-  const horizontal = Boolean(opciones.horizontal);
-  const sufijo = opciones.sufijo || " %";
-  const colorFijo = opciones.colorFijo || null;
+function etiquetaRiesgo(nivel) {
+  const color = { bajo: "success", medio: "warning text-dark", alto: "danger" }[nivel] || "secondary";
+  return `<span class="badge bg-${color}">${nivel}</span>`;
+}
 
-  graficas[idCanvas] = new Chart(document.getElementById(idCanvas), {
+function barras(id, etiquetas, valores, horizontal = false) {
+  new Chart(document.getElementById(id), {
     type: "bar",
-    data: {
-      labels: etiquetas,
-      datasets: [{
-        data: valores,
-        backgroundColor: colorFijo ? colorFijo : valores.map(colorRiesgo),
-        borderRadius: 4
-      }]
-    },
+    data: { labels: etiquetas, datasets: [{ data: valores, backgroundColor: AZUL }] },
     options: {
       indexAxis: horizontal ? "y" : "x",
       maintainAspectRatio: false,
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          callbacks: {
-            label: ctx => `${ctx.parsed[horizontal ? "x" : "y"]}${sufijo}`
-          }
-        }
-      },
-      scales: {
-        [horizontal ? "x" : "y"]: {
-          beginAtZero: true,
-          grid: { color: "#ece3d5" },
-          title: { display: true, text: opciones.eje || "% vuelos con retraso >= 15 min" }
-        },
-        [horizontal ? "y" : "x"]: {
-          grid: { display: false }
-        }
-      }
+      plugins: { legend: { display: false } },
+      scales: { [horizontal ? "x" : "y"]: { beginAtZero: true, title: { display: true, text: "% con retraso" } } }
     }
   });
 }
 
-// 1. Mapa Leaflet
-function inicializarMapa() {
-  if (mapa) return;
-  mapa = L.map("map").setView([38.5, -96], 4);
+// ---------------------------------------------------------------- 1. resumen
+async function cargarResumen() {
+  const [anio, horas, dias, meses, climas, aerolineas, aeropuertos] = await Promise.all(
+    ["por_anio", "por_hora", "por_dia", "por_mes", "por_clima", "aerolineas", "aeropuertos"]
+      .map(t => pedir("/api/agregados?tipo=" + t)));
+
+  const total = anio[0] ? anio[0].vuelos : 0;
+  const conRetraso = meses.reduce((s, m) => s + m.vuelos * m.pct_retraso / 100, 0);
+  const kpis = [
+    ["Vuelos analizados", num(total)],
+    ["Llegaron con 15 min o más de retraso", pct(conRetraso / total * 100)],
+    ["Aerolíneas", aerolineas.length],
+    ["Aeropuertos de origen", aeropuertos.length]
+  ];
+  document.getElementById("kpis").innerHTML = kpis.map(([etq, val]) => `
+    <div class="col-6 col-lg-3"><div class="card kpi"><div class="card-body">
+      <div class="valor">${val}</div><div class="etiqueta">${etq}</div>
+    </div></div></div>`).join("");
+
+  horas.sort((a, b) => a.dep_hour - b.dep_hour);
+  barras("g-hora", horas.map(h => h.dep_hour + ":00"), horas.map(h => h.pct_retraso));
+  dias.sort((a, b) => a.day_of_week - b.day_of_week);
+  barras("g-dia", dias.map(d => DIAS[d.day_of_week - 1]), dias.map(d => d.pct_retraso));
+  meses.sort((a, b) => a.month - b.month);
+  barras("g-mes", meses.map(m => MESES[m.month - 1]), meses.map(m => m.pct_retraso));
+  barras("g-clima", climas.map(c => CLIMAS[c.clima] || c.clima), climas.map(c => c.pct_retraso));
+  aerolineas.sort((a, b) => b.pct_retraso - a.pct_retraso);
+  barras("g-aerolineas", aerolineas.map(a => a.nombre), aerolineas.map(a => a.pct_retraso), true);
+}
+
+// ---------------------------------------------------------------- 2. mapa
+let mapa = null;
+async function cargarMapa() {
+  if (mapa) { mapa.invalidateSize(); return; }
+  mapa = L.map("mapa").setView([39, -97], 4);
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 10,
     attribution: "© OpenStreetMap"
   }).addTo(mapa);
 
-  const bA = document.getElementById("bAero");
-  const bR = document.getElementById("bRutas");
+  const [aeropuertos, rutas] = await Promise.all([
+    pedir("/api/agregados?tipo=aeropuertos"), pedir("/api/agregados?tipo=rutas")]);
 
-  function alternarCapa(verRutas) {
-    bA.setAttribute("aria-pressed", String(!verRutas));
-    bR.setAttribute("aria-pressed", String(verRutas));
-    if (verRutas) {
-      if (capaAero) mapa.removeLayer(capaAero);
-      if (capaRutas) capaRutas.addTo(mapa);
-    } else {
-      if (capaRutas) mapa.removeLayer(capaRutas);
-      if (capaAero) capaAero.addTo(mapa);
-    }
-  }
-
-  bA.onclick = () => alternarCapa(false);
-  bR.onclick = () => alternarCapa(true);
+  rutas.sort((a, b) => b.pct_retraso - a.pct_retraso).slice(0, 20).forEach(r => {
+    L.polyline([[r.olat, r.olon], [r.dlat, r.dlon]], { color: colorRetraso(r.pct_retraso), weight: 2, opacity: 0.8 })
+      .bindTooltip(`${r.origin_code} → ${r.dest_code}<br>${pct(r.pct_retraso)} con retraso (${num(r.vuelos)} vuelos)`)
+      .addTo(mapa);
+  });
+  aeropuertos.filter(a => a.lat != null).forEach(a => {
+    L.circleMarker([a.lat, a.lon], {
+      radius: 3 + Math.sqrt(a.vuelos) / 45, color: "#333", weight: 1,
+      fillColor: colorRetraso(a.pct_retraso), fillOpacity: 0.85
+    }).bindTooltip(`${a.origin_code}<br>${pct(a.pct_retraso)} con retraso (${num(a.vuelos)} vuelos)`)
+      .addTo(mapa);
+  });
 }
 
-function pintarMapa(aeropuertos, rutas) {
-  inicializarMapa();
-  if (capaAero) mapa.removeLayer(capaAero);
-  if (capaRutas) mapa.removeLayer(capaRutas);
+// ---------------------------------------------------------------- 3. modelo
+async function cargarModelo() {
+  const m = await pedir("/api/modelo");
+  const met = m.metricas, mc = m.matriz_confusion, f = m.filas;
+  const retrasos = mc.tp + mc.fn;
 
-  capaAero = L.layerGroup(
-    aeropuertos.map(a =>
-      L.circleMarker([a.lat, a.lon], {
-        radius: 4 + Math.sqrt(a.vuelos) / 40,
-        color: "#1b2a4a",
-        weight: 1,
-        fillColor: colorRiesgo(a.pct_retraso),
-        fillOpacity: 0.85
-      }).bindTooltip(`<b>${a.origin_code}</b><br>${a.pct_retraso} % retraso (${fmt(a.vuelos)} vuelos)`)
-    )
-  ).addTo(mapa);
+  document.getElementById("modelo-descripcion").innerHTML = `
+    Antes de que salga un vuelo, el modelo (LightGBM) calcula la probabilidad de que llegue con 15 minutos
+    o más de retraso, usando la aerolínea, los aeropuertos, la fecha, la hora y el clima del día.
+    Se entrenó con ${num(f.train)} vuelos de enero a septiembre de 2019, se ajustó con octubre y se probó con
+    ${num(f.test)} vuelos de noviembre y diciembre que nunca había visto.
+    Si la probabilidad es de ${Math.round(m.umbral * 100)} % o más, el modelo avisa "retraso".`;
 
-  const topRutas = rutas.slice().sort((a, b) => b.pct_retraso - a.pct_retraso).slice(0, 50);
-  capaRutas = L.layerGroup(
-    topRutas.map(r =>
-      L.polyline([[r.olat, r.olon], [r.dlat, r.dlon]], {
-        color: colorRiesgo(r.pct_retraso),
-        weight: 2.5,
-        opacity: 0.8
-      }).bindTooltip(`<b>${r.origin_code} → ${r.dest_code}</b><br>${r.pct_retraso} % retraso (${fmt(r.vuelos)} vuelos)`)
-    )
-  );
+  const kpis = [
+    [pct(met.recall * 100), "de los retrasos reales los detectó",
+     `De cada 100 vuelos que sí se retrasaron, el modelo avisó en ${Math.round(met.recall * 100)}.`],
+    [pct(met.precision * 100), "de sus avisos fueron correctos",
+     `Al azar solo ${pct(retrasos / (mc.tp + mc.fn + mc.tn + mc.fp) * 100)} de los vuelos se retrasan.`],
+    [met.auc.toFixed(3), "AUC",
+     "Qué tan bien separa vuelos con y sin retraso: 0.5 es adivinar y 1.0 es perfecto."]
+  ];
+  document.getElementById("modelo-kpis").innerHTML = kpis.map(([val, etq, txt]) => `
+    <div class="col-md-4"><div class="card kpi h-100"><div class="card-body">
+      <div class="valor">${val}</div><div class="fw-semibold">${etq}</div>
+      <div class="etiqueta mt-1">${txt}</div>
+    </div></div></div>`).join("");
 
-  document.getElementById("bAero").setAttribute("aria-pressed", "true");
-  document.getElementById("bRutas").setAttribute("aria-pressed", "false");
+  document.getElementById("tabla-comparacion").innerHTML = `
+    <thead><tr><th></th><th>Modelo</th><th>Siempre "a tiempo"</th></tr></thead>
+    <tbody>
+      <tr><td>Retrasos detectados (recall)</td><td>${pct(met.recall * 100)}</td><td>0 %</td></tr>
+      <tr><td>Avisos correctos (precisión)</td><td>${pct(met.precision * 100)}</td><td>—</td></tr>
+      <tr><td>F1</td><td>${met.f1.toFixed(3)}</td><td>0</td></tr>
+      <tr><td>Exactitud</td><td>${pct(met.exactitud * 100)}</td><td>${pct(m.linea_base_exactitud * 100)}</td></tr>
+    </tbody>`;
+
+  document.getElementById("tabla-matriz").innerHTML = `
+    <thead><tr><th></th><th>El modelo dijo "a tiempo"</th><th>El modelo dijo "retraso"</th></tr></thead>
+    <tbody>
+      <tr><th class="text-start">Llegó a tiempo</th><td class="table-success">${num(mc.tn)}</td><td class="table-warning">${num(mc.fp)}</td></tr>
+      <tr><th class="text-start">Llegó con retraso</th><td class="table-warning">${num(mc.fn)}</td><td class="table-success">${num(mc.tp)}</td></tr>
+    </tbody>`;
+
+  const top = m.importancia.slice(0, 10);
+  new Chart(document.getElementById("g-importancia"), {
+    type: "bar",
+    data: { labels: top.map(v => VARIABLES[v.variable] || v.variable),
+            datasets: [{ data: top.map(v => v.porcentaje), backgroundColor: AZUL }] },
+    options: { indexAxis: "y", maintainAspectRatio: false, plugins: { legend: { display: false } },
+               scales: { x: { beginAtZero: true, title: { display: true, text: "% de importancia" } } } }
+  });
 }
 
-// 2. Gráficas exploratorias y de riesgo
-function pintarGraficas(aerolineas, aeropuertos, dias, extra) {
-  const diasOrd = dias.slice().sort((a, b) => a.day_of_week - b.day_of_week);
-  dibujarBarras("cDia", diasOrd.map(d => DIAS[d.day_of_week - 1]), diasOrd.map(d => d.pct_retraso));
-
-  const top15Aero = aeropuertos
-    .filter(a => a.vuelos >= 5000)
-    .sort((a, b) => b.pct_retraso - a.pct_retraso)
-    .slice(0, 15);
-  dibujarBarras("cTopAero", top15Aero.map(a => a.origin_code), top15Aero.map(a => a.pct_retraso), { horizontal: true });
-
-  const horasOrd = (extra.hora || []).slice().sort((a, b) => a.dep_hour - b.dep_hour);
-  dibujarBarras("cHora", horasOrd.map(h => `${h.dep_hour}:00`), horasOrd.map(h => h.pct_retraso));
-
-  const climas = extra.clima || [];
-  dibujarBarras("cClima", climas.map(c => CLIMA[c.clima] || c.clima), climas.map(c => c.pct_retraso));
-
-  const aeroOrd = aerolineas.slice().sort((a, b) => b.pct_retraso - a.pct_retraso);
-  dibujarBarras(
-    "cAero",
-    aeroOrd.map(a => `${a.airline_code} · ${a.nombre || ""}`.trim()),
-    aeroOrd.map(a => a.pct_retraso),
-    { horizontal: true }
-  );
-}
-
-// 3. Desempeño del modelo LightGBM
-// en MongoDB "filas" viene como {train, valid, test}; en los datos de ejemplo es un numero
-const totalFilas = f => typeof f === "object" && f ? Object.values(f).reduce((a, b) => a + b, 0) : (f || 0);
-
-function pintarModelo(modelo) {
-  const m = modelo.metricas || {};
-  const base = modelo.linea_base_exactitud || 0.822;
-  document.getElementById("descModelo").textContent =
-    `${modelo.nombre || "LightGBM"} · Entrenado con ${fmt(totalFilas(modelo.filas))} vuelos · Umbral ${modelo.umbral || 0.49}`;
-
-  document.getElementById("kpiModelo").innerHTML = `
-    <div class="kpi"><div class="lbl">AUC-ROC</div><div class="val">${Number(m.auc || 0).toFixed(3)}</div><div class="sub-kpi">Poder discriminante</div></div>
-    <div class="kpi"><div class="lbl">Recall (Sensibilidad)</div><div class="val">${(Number(m.recall || 0) * 100).toFixed(1)}%</div><div class="sub-kpi">Retrasos detectados</div></div>
-    <div class="kpi"><div class="lbl">Precisión</div><div class="val">${(Number(m.precision || 0) * 100).toFixed(1)}%</div><div class="sub-kpi">Aciertos en alerta</div></div>
-    <div class="kpi"><div class="lbl">F1-Score vs Base</div><div class="val">${Number(m.f1 || 0).toFixed(3)}</div><div class="sub-kpi">Base "a tiempo": F1 = 0 (Acc ${(base * 100).toFixed(1)}%)</div></div>
-  `;
-
-  const mc = modelo.matriz_confusion || { tn: 0, fp: 0, fn: 0, tp: 0 };
-  document.getElementById("matrizConfusion").innerHTML = `
-    <table class="matriz">
-      <thead>
-        <tr>
-          <th>Real \\ Predicción</th>
-          <th>A tiempo (0)</th>
-          <th>Retraso ≥ 15m (1)</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <th>Real: A tiempo (0)</th>
-          <td class="celda-ok">TN: ${fmt(mc.tn)}</td>
-          <td class="celda-err">FP: ${fmt(mc.fp)}</td>
-        </tr>
-        <tr>
-          <th>Real: Retraso (1)</th>
-          <td class="celda-err">FN: ${fmt(mc.fn)}</td>
-          <td class="celda-ok">TP: ${fmt(mc.tp)}</td>
-        </tr>
-      </tbody>
-    </table>
-  `;
-
-  const imp = (modelo.importancia || []).slice(0, 12);
-  dibujarBarras(
-    "cImportancia",
-    imp.map(x => NOMBRES_VAR[x.variable] || x.variable),
-    imp.map(x => x.porcentaje),
-    { horizontal: true, sufijo: " %", eje: "Importancia relativa (%)", colorFijo: "#3b6e8c" }
-  );
-}
-
-// 4. Tabla de predicciones
+// ---------------------------------------------------------------- 4. predicciones
 async function cargarPredicciones() {
-  const filtros = {
-    aerolinea: document.getElementById("fAerolinea").value.trim(),
-    origen: document.getElementById("fOrigen").value.trim(),
-    destino: document.getElementById("fDestino").value.trim(),
-    fecha: document.getElementById("fFecha").value,
-    riesgo: document.getElementById("fRiesgo").value,
-    limite: 30
-  };
-
-  const { lista, ms } = await Api.obtenerPredicciones(filtros);
-  document.getElementById("msPredicciones").textContent = `${ms} ms`;
-  actualizarPanelTiempos();
-
-  const tbody = document.getElementById("tbodyPredicciones");
-  if (!lista.length) {
-    tbody.innerHTML = `<tr><td colspan="9">Sin vuelos para los filtros seleccionados.</td></tr>`;
+  const p = new URLSearchParams({ limite: 50 });
+  const campos = { aerolinea: "f-aerolinea", origen: "f-origen", destino: "f-destino", fecha: "f-fecha", riesgo: "f-riesgo" };
+  for (const [param, id] of Object.entries(campos)) {
+    const v = document.getElementById(id).value.trim();
+    if (v) p.set(param, v);
+  }
+  const cuerpo = document.getElementById("tabla-predicciones");
+  cuerpo.innerHTML = `<tr><td colspan="9" class="text-muted">Buscando...</td></tr>`;
+  const filas = await pedir("/api/predicciones?" + p);
+  if (!filas.length) {
+    cuerpo.innerHTML = `<tr><td colspan="9" class="text-muted">No hay vuelos con esos filtros.</td></tr>`;
     return;
   }
-
-  tbody.innerHTML = lista.map(p => {
-    const fecha = String(p.flight_date || "").slice(0, 10);
-    const ruta = p.route || `${p.origin_code}-${p.dest_code}`;
-    const probPct = `${(Number(p.prob_retraso) * 100).toFixed(1)} %`;
-    const predTxt = p.pred_retraso === 1 ? "Retraso" : "A tiempo";
-    const realTxt = p.is_delayed_15 === undefined || p.is_delayed_15 === null
-      ? "—"
-      : p.is_delayed_15 === 1 ? "Retraso" : "A tiempo";
-
-    return `
-      <tr>
-        <td>${fecha}</td>
-        <td><span class="iata">${p.airline_code}</span> ${p.airline_name || ""}</td>
-        <td class="iata">#${p.flight_number || "—"}</td>
-        <td class="iata">${ruta}</td>
-        <td>${fmtHora(p.crs_dep_time)}</td>
-        <td><strong>${probPct}</strong></td>
-        <td>${predTxt}</td>
-        <td>${realTxt}</td>
-        <td><span class="pill ${p.nivel_riesgo}">${p.nivel_riesgo}</span></td>
-      </tr>
-    `;
-  }).join("");
+  const sino = v => v ? "Retraso" : "A tiempo";
+  cuerpo.innerHTML = filas.map(v => `
+    <tr><td>${fecha(v.flight_date)}</td><td>${v.airline_name || v.airline_code}</td><td>${v.flight_number}</td>
+      <td>${v.origin_code} → ${v.dest_code}</td><td>${hora(v.crs_dep_time)}</td>
+      <td>${pct(v.prob_retraso * 100)}</td><td>${etiquetaRiesgo(v.nivel_riesgo)}</td>
+      <td>${sino(v.pred_retraso)}</td><td>${sino(v.is_delayed_15)}</td></tr>`).join("");
 }
 
-// 5. Flujo en tiempo real (cada 5 segundos)
-async function actualizarTiempoReal() {
+// ---------------------------------------------------------------- 5. tiempo real
+let reloj = null;
+async function cargarTiempoReal() {
+  const filas = await pedir("/api/tiempo-real?limite=50");
+  const cuerpo = document.getElementById("tabla-tiempo");
+  const resumen = document.getElementById("tiempo-resumen");
+  if (!filas.length) {
+    resumen.textContent = "Se actualiza cada 5 segundos.";
+    cuerpo.innerHTML = `<tr><td colspan="8" class="text-muted">Aún no llegan vuelos. Para simularlos: ./scripts/simular.sh 30</td></tr>`;
+    return;
+  }
+  const lat = filas.filter(v => v.latencia_ms != null).map(v => v.latencia_ms);
+  const prom = lat.length ? lat.reduce((a, b) => a + b, 0) / lat.length / 1000 : null;
+  resumen.textContent = `Últimos ${filas.length} vuelos recibidos` +
+    (prom != null ? ` · tiempo promedio desde que se envía hasta que se guarda: ${prom.toFixed(1)} s` : "") +
+    " · se actualiza cada 5 segundos.";
+  cuerpo.innerHTML = filas.map(v => `
+    <tr><td>${new Date(v.recibido_en).toLocaleTimeString("es-MX")}</td><td>${v.airline_code}</td>
+      <td>${v.flight_number ?? ""}</td><td>${v.origin_code} → ${v.dest_code}</td><td>${fecha(v.flight_date)}</td>
+      <td>${hora(v.crs_dep_time)}</td><td>${pct(v.prob_retraso * 100)}</td><td>${etiquetaRiesgo(v.nivel_riesgo)}</td></tr>`).join("");
+}
+
+// ---------------------------------------------------------------- 6. consulta
+async function consultarVuelo(e) {
+  e.preventDefault();
+  const val = id => document.getElementById(id).value.trim();
+  const numero = id => val(id) === "" ? undefined : Number(val(id));
+  const clima = { prcp_mm: numero("c-lluvia"), snow_mm: numero("c-nieve"), awnd_kmh: numero("c-viento"),
+                  tmax_c: numero("c-tmax"), tmin_c: numero("c-tmin") };
+  const vuelo = {
+    airline_code: val("c-aerolinea").toUpperCase(), origin_code: val("c-origen").toUpperCase(),
+    dest_code: val("c-destino").toUpperCase(), flight_date: val("c-fecha"),
+    crs_dep_time: Number(val("c-hora").replace(":", "")), crs_elapsed_min: numero("c-duracion")
+  };
+  if (Object.values(clima).some(v => v !== undefined)) vuelo.clima = clima;
+
+  const caja = document.getElementById("resultado-consulta");
+  caja.innerHTML = `<h6 class="card-title">Resultado</h6><p class="text-muted">Calculando...</p>`;
   try {
-    const { lista, ms } = await Api.obtenerTiempoReal(20);
-    document.getElementById("msTiempoReal").textContent = `${ms} ms`;
-    actualizarPanelTiempos();
-
-    const tbody = document.getElementById("tbodyTiempoReal");
-    if (!lista.length) {
-      tbody.innerHTML = `<tr><td colspan="8">Aún no hay eventos en la colección tiempo_real.</td></tr>`;
-      return;
-    }
-
-    tbody.innerHTML = lista.map(ev => {
-      const horaRec = ev.recibido_en ? new Date(ev.recibido_en).toLocaleTimeString("es-MX") : "—";
-      const probPct = `${(Number(ev.prob_retraso) * 100).toFixed(1)} %`;
-      return `
-        <tr>
-          <td>${horaRec}</td>
-          <td class="iata">${ev.airline_code}</td>
-          <td class="iata">#${ev.flight_number || "—"}</td>
-          <td class="iata">${ev.origin_code} → ${ev.dest_code}</td>
-          <td>${fmtHora(ev.crs_dep_time)}</td>
-          <td><strong>${probPct}</strong></td>
-          <td><span class="pill ${ev.nivel_riesgo}">${ev.nivel_riesgo}</span></td>
-          <td>${ev.latencia_ms !== undefined ? ev.latencia_ms + " ms" : "—"}</td>
-        </tr>
-      `;
-    }).join("");
+    const r = await pedir("/api/predecir", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(vuelo)
+    });
+    caja.innerHTML = `
+      <h6 class="card-title">Resultado</h6>
+      <div class="prob-grande">${pct(r.prob_retraso * 100)}</div>
+      <p>Probabilidad de llegar con 15 min o más de retraso · riesgo ${etiquetaRiesgo(r.nivel_riesgo)}</p>
+      <p class="fw-semibold">${r.pred_retraso ? "El modelo predice que llegará con retraso." : "El modelo predice que llegará a tiempo."}</p>
+      <p class="text-muted small">Vuelo ${vuelo.airline_code} ${vuelo.origin_code} → ${vuelo.dest_code},
+        ${vuelo.flight_date} a las ${val("c-hora")}.</p>
+      ${r.aviso ? `<div class="alert alert-warning small mb-0">${r.aviso}. La predicción es menos confiable.</div>` : ""}`;
   } catch (err) {
-    document.getElementById("estadoTR").textContent = `Error al consultar tiempo real: ${err.message}`;
+    caja.innerHTML = `<h6 class="card-title">Resultado</h6><div class="alert alert-danger">${err.message}</div>`;
   }
 }
 
-function iniciarPollingTiempoReal() {
-  if (timerTiempoReal) clearInterval(timerTiempoReal);
-  actualizarTiempoReal();
-  timerTiempoReal = setInterval(() => {
-    if (!pausadoTR) actualizarTiempoReal();
-  }, CONFIG.INTERVALO_TIEMPO_REAL_MS);
+// ---------------------------------------------------------------- arranque
+function protegido(fn) {
+  return (...args) => fn(...args).catch(err => mostrarError("No se pudieron cargar los datos: " + err.message));
 }
 
-// Carga completa del dashboard
-async function cargarTodo() {
-  mostrarError(null);
-  document.getElementById("estadoConexion").textContent =
-    CONFIG.MODO === "backend"
-      ? `Modo actual: Backend Express (${CONFIG.BACKEND_URL})`
-      : "Modo actual: Local (archivos web/datos/*.jsonl)";
-
-  try {
-    const [aeroRes, rutasRes, lineasRes, diaRes, modeloRes, extra] = await Promise.all([
-      Api.obtenerAeropuertos(),
-      Api.obtenerRutas(50),
-      Api.obtenerAerolineas(),
-      Api.obtenerRiesgoPorDia(),
-      Api.obtenerModelo(),
-      Api.obtenerAgregadosExtra()
-    ]);
-
-    const totalVuelos = (extra.mes || []).reduce((s, r) => s + r.vuelos, 0) ||
-      lineasRes.lista.reduce((s, r) => s + r.vuelos, 0);
-    const tasaGlobal = totalVuelos > 0
-      ? (lineasRes.lista.reduce((s, r) => s + r.vuelos * r.pct_retraso, 0) / totalVuelos)
-      : 17.8;
-
-    document.getElementById("titular").textContent =
-      `${tasaGlobal.toFixed(1)} % de los vuelos registró retraso de 15 min o más`;
-    document.getElementById("sub").textContent =
-      `Monitoreo sobre ${fmt(totalVuelos)} vuelos comerciales en EE. UU. cruzados con reportes meteorológicos diarios NOAA. ` +
-      `Línea base "siempre a tiempo": ${(100 - tasaGlobal).toFixed(1)} % de exactitud.`;
-
-    document.getElementById("msMapa").textContent = `${aeroRes.ms + rutasRes.ms} ms`;
-    document.getElementById("msGraficas").textContent = `${lineasRes.ms + diaRes.ms} ms`;
-    document.getElementById("msModelo").textContent = `${modeloRes.ms} ms`;
-
-    pintarMapa(aeroRes.lista, rutasRes.lista);
-    pintarGraficas(lineasRes.lista, aeroRes.lista, diaRes.lista, extra);
-    pintarModelo(modeloRes.modelo);
-    await cargarPredicciones();
-    iniciarPollingTiempoReal();
-    actualizarPanelTiempos();
-  } catch (err) {
-    mostrarError(`No se pudieron cargar los datos (${CONFIG.MODO}): ${err.message}`);
-  }
-}
-
-// Eventos de interfaz
 document.addEventListener("DOMContentLoaded", () => {
-  const btnLocal = document.getElementById("btnModoLocal");
-  const btnBackend = document.getElementById("btnModoBackend");
+  protegido(cargarResumen)();
+  protegido(cargarModelo)();
+  protegido(cargarPredicciones)();
 
-  function cambiarModo(nuevoModo) {
-    CONFIG.MODO = nuevoModo;
-    btnLocal.setAttribute("aria-pressed", String(nuevoModo === "local"));
-    btnBackend.setAttribute("aria-pressed", String(nuevoModo === "backend"));
-    cargarTodo();
-  }
+  document.getElementById("btn-mapa").addEventListener("shown.bs.tab", protegido(cargarMapa));
+  document.getElementById("btn-tiempo").addEventListener("shown.bs.tab", () => {
+    protegido(cargarTiempoReal)();
+    reloj = setInterval(protegido(cargarTiempoReal), 5000);
+  });
+  document.getElementById("btn-tiempo").addEventListener("hidden.bs.tab", () => clearInterval(reloj));
 
-  btnLocal.onclick = () => cambiarModo("local");
-  btnBackend.onclick = () => cambiarModo("backend");
-
-  document.getElementById("formFiltros").onsubmit = e => {
+  document.getElementById("form-filtros").addEventListener("submit", e => {
     e.preventDefault();
-    cargarPredicciones();
-  };
-
-  document.getElementById("btnLimpiarFiltros").onclick = () => {
-    document.getElementById("formFiltros").reset();
-    cargarPredicciones();
-  };
-
-  const btnPausar = document.getElementById("btnPausarTR");
-  btnPausar.onclick = () => {
-    pausadoTR = !pausadoTR;
-    btnPausar.setAttribute("aria-pressed", String(pausadoTR));
-    btnPausar.textContent = pausadoTR ? "Reanudar actualización" : "Pausar actualización (5s)";
-    document.getElementById("estadoTR").textContent = pausadoTR
-      ? "Actualización pausada."
-      : "Actualizando cada 5 segundos…";
-  };
-
-  document.getElementById("formPredecir").onsubmit = async e => {
-    e.preventDefault();
-    const caja = document.getElementById("resultadoPred");
-    caja.style.display = "block";
-    caja.textContent = "Consultando modelo predictivo…";
-
-    const payload = {
-      airline_code: document.getElementById("pAero").value.trim().toUpperCase(),
-      origin_code: document.getElementById("pOrigen").value.trim().toUpperCase(),
-      dest_code: document.getElementById("pDestino").value.trim().toUpperCase(),
-      flight_date: document.getElementById("pFecha").value,
-      crs_dep_time: Number(document.getElementById("pHora").value),
-      crs_elapsed_min: Number(document.getElementById("pDuracion").value),
-      flight_number: 1234,
-      clima: {
-        prcp_mm: Number(document.getElementById("pLluvia").value || 0),
-        snow_mm: 0,
-        snwd_mm: 0,
-        tmax_c: 12.0,
-        tmin_c: 4.0,
-        awnd_kmh: Number(document.getElementById("pViento").value || 0)
-      }
-    };
-
-    try {
-      const { resultado, ms } = await Api.predecirVuelo(payload);
-      document.getElementById("msPredecir").textContent = `${ms} ms`;
-      actualizarPanelTiempos();
-      const pct = (Number(resultado.prob_retraso) * 100).toFixed(1);
-      caja.innerHTML = `
-        <strong>Resultado para ${payload.airline_code} (${payload.origin_code} → ${payload.dest_code}):</strong>
-        Probabilidad de retraso: <strong>${pct} %</strong> ·
-        Clasificación: <strong>${resultado.pred_retraso === 1 ? "Con retraso (>= 15 min)" : "A tiempo"}</strong> ·
-        Riesgo: <span class="pill ${resultado.nivel_riesgo}">${resultado.nivel_riesgo}</span>
-      `;
-    } catch (err) {
-      caja.textContent = `Error al consultar la API (:8000): ${err.message}`;
-    }
-  };
-
-  cargarTodo();
+    protegido(cargarPredicciones)();
+  });
+  document.getElementById("form-consulta").addEventListener("submit", consultarVuelo);
 });

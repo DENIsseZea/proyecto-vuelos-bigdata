@@ -3,9 +3,9 @@
 #
 #   01_limpieza       raw/flights          -> staging/, quarantine/, clean/flights
 #   02_enriquecimiento clean/flights       -> clean_enriched/flights   (aeropuertos, UTC, clima)
-#   03_agregados      clean_enriched       -> reports/agregados/*      -> web/datos/*.jsonl
+#   03_agregados      clean_enriched       -> reports/agregados/*      -> local/datos_dashboard/*.jsonl
 #
-# Uso:  ./scripts/ejecutar_pipeline.sh [--reconvert]
+# Uso:  ./local/scripts/ejecutar_pipeline.sh [--reconvert]
 #   --reconvert  rehace la conversion CSV -> Parquet de staging (necesario si cambio el CSV crudo)
 set -eu
 source "$(dirname "$0")/entorno.sh"
@@ -22,10 +22,10 @@ spark-submit --py-files lib/fuentes.py jobs/02_enriquecimiento.py --base "$H" --
 echo "[3/4] Agregados"
 spark-submit jobs/03_agregados.py --base "$H" 2>>"$LOGS/spark.log" | tee "$LOGS/agregados.txt"
 
-echo "[4/4] Actualizando web/datos"
-mkdir -p web/datos
+echo "[4/4] Actualizando local/datos_dashboard"
+mkdir -p local/datos_dashboard
 for t in por_anio aeropuertos aerolineas por_hora por_mes por_dia rutas por_clima; do
-  hdfs dfs -getmerge "$H/reports/agregados/$t" "web/datos/$t.jsonl"
+  hdfs dfs -getmerge "$H/reports/agregados/$t" "local/datos_dashboard/$t.jsonl"
 done
-rm -f web/datos/.*.crc     # getmerge deja archivos .crc locales que no sirven para nada
+rm -f local/datos_dashboard/.*.crc     # getmerge deja archivos .crc locales que no sirven para nada
 echo "Listo."
