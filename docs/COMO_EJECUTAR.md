@@ -1,7 +1,7 @@
-# Cómo ejecutar el proyecto (guía para el equipo)
+# Cómo ejecutar el proyecto
 
-Sirve para correr en tu máquina la **API de predicción**, el **backend**, el **dashboard** y la demo de **Kinesis**.
-No necesitas AWS para API, backend y dashboard; solo para Kinesis (y para reentrenar el modelo).
+Guía para correr en tu máquina el sistema completo: API de predicción, backend, dashboard y la
+simulación de vuelos en tiempo real con Kinesis. Solo la simulación (y el pipeline) necesitan AWS.
 
 ## 0. Qué necesitas instalado (WSL Ubuntu)
 
@@ -11,33 +11,34 @@ No necesitas AWS para API, backend y dashboard; solo para Kinesis (y para reentr
 | `python3-venv` | entorno virtual | `sudo apt install python3-full python3-venv` |
 | Node.js 18 o más | backend | `node --version` |
 | Git | traer el código | `git --version` |
-| AWS CLI + credenciales | **solo Kinesis** | `aws --version` |
+| AWS CLI + credenciales | **solo** la simulación y el pipeline | `aws --version` |
 
 ## 1. Traer el código
 
 ```bash
-git clone git@github.com:DENIsseZea/proyecto-vuelos-bigdata.git
+git clone https://github.com/DENIsseZea/proyecto-vuelos-bigdata.git
 cd proyecto-vuelos-bigdata
-git checkout main && git pull
 ```
 
-## 2. Dos cosas que NO están en Git (hay que pedirlas)
+## 2. Dos cosas que NO están en Git
 
-**a) `compartir/`**: modelo, predicciones y datos de diciembre (~42 MB). Baja `compartir_vuelos.zip` del Drive del equipo y descomprímelo **en la raíz del repo**:
+**a) `compartir/`**: modelo, predicciones y vuelos de diciembre (~42 MB). Baja `compartir_vuelos.zip`
+del Drive del equipo y descomprímelo **en la raíz del repo**:
 
 ```bash
 unzip /ruta/a/compartir_vuelos.zip
 ls compartir/modelo/        # debe mostrar modelo.txt, categorias.json, metricas.json, importancia.csv
 ```
 
-**b) `.env`**: conexión a MongoDB Atlas. Crea el archivo `.env` en la **raíz del repo** (no dentro de `backend/`):
+**b) `.env`**: conexión a MongoDB Atlas. Crea el archivo `.env` en la **raíz del repo**:
 
 ```
 MONGO_URI=mongodb+srv://TU_USUARIO:TU_CONTRASEÑA@CLUSTER.mongodb.net/
 MONGO_DB=Vuelos
 ```
 
-Pide a Karim la dirección del clúster y tu usuario de Atlas. **No subas este archivo a Git ni lo pegues en chats públicos** (ya está en el `.gitignore`). Además, tu IP debe estar permitida en Atlas → *Network Access*.
+No subas este archivo a Git ni lo pegues en chats públicos. Tu IP debe estar permitida en Atlas
+(*Network Access*).
 
 ## 3. Preparar el entorno (una sola vez)
 
@@ -45,72 +46,80 @@ Pide a Karim la dirección del clúster y tu usuario de Atlas. **No subas este a
 ./scripts/preparar_entorno.sh
 ```
 
-Crea el `venv`, instala las librerías de Python y del backend, y te dice qué falta (`FALTA: ...`). Si algo sale en `FALTA`, arréglalo y vuelve a correrlo.
+Crea el `venv`, instala las librerías de Python y del backend, y avisa si falta algo (`FALTA: ...`).
 
-## 4. Arrancar las partes
-
-Cada una va en **su propia terminal** y se deja corriendo (Ctrl+C la detiene). Siempre desde la raíz del repo:
-
-| Parte | Comando | Puerto | Para comprobar |
-|---|---|---|---|
-| API de predicción | `./scripts/iniciar.sh api` | 8000 | http://localhost:8000/salud y `/docs` |
-| Backend | `./scripts/iniciar.sh backend` | 3000 | http://localhost:3000/api/modelo |
-| Dashboard | `./scripts/iniciar.sh dashboard` | 8080 | http://localhost:8080 |
-
-Prueba de la API (con la API corriendo en otra terminal). Debe terminar en **"Coinciden 20 de 20"**:
+## 4. Arrancar el sistema
 
 ```bash
-./scripts/iniciar.sh prueba
+./scripts/iniciar.sh
 ```
 
-Ejemplo manual de una predicción:
+Arranca la API de predicción (puerto 8000) y el backend con el dashboard (puerto 3000).
+Abre **http://localhost:3000**. Ctrl+C apaga todo.
+
+| Pestaña | Qué muestra |
+|---|---|
+| Resumen | Indicadores, mapa de calor (hora × día) y gráficas de 2019 |
+| Mapa | Aeropuertos y rutas con más retraso |
+| Modelo | Desempeño del modelo explicado en palabras simples |
+| Predicciones | Vuelos de nov–dic con su probabilidad de retraso, con filtros |
+| Tiempo real | Vuelos que llegan por Kinesis |
+| Consulta tu vuelo | Predice el riesgo de un vuelo nuevo con el modelo |
+
+Para comprobar que la API calcula igual que el modelo en EMR (con el sistema corriendo, en otra terminal):
 
 ```bash
-curl -X POST localhost:8000/predecir -H "Content-Type: application/json" \
-  -d '{"airline_code":"DL","origin_code":"ATL","dest_code":"JFK","flight_date":"2019-12-20","crs_dep_time":1800}'
+./scripts/iniciar.sh prueba        # debe terminar en "Coinciden 20 de 20"
 ```
 
-## 5. Demo de tiempo real (Kinesis)
+## 5. Simulación en tiempo real (Kinesis)
 
-Necesita AWS Academy: inicia el lab y copia las credenciales de *AWS Details* a `~/.aws/credentials` (caducan en cada sesión). Tienen que estar corriendo la **API (8000)** y, para verlo por el backend, el **backend (3000)**.
+Necesita el sistema corriendo (paso 4) y AWS Academy: inicia el lab y copia las credenciales de
+*AWS Details* a `~/.aws/credentials` (caducan en cada sesión). En otra terminal:
 
 ```bash
-./streaming/stream.sh crear                    # 1. crea el stream (1 shard)
-./scripts/iniciar.sh consumidor --limpiar      # 2. terminal A: escucha y guarda en MongoDB (arrancar ANTES)
-./scripts/iniciar.sh productor --n 30 --pausa 1   # 3. terminal B: manda 30 vuelos
-curl "http://localhost:3000/api/tiempo-real?limite=5"   # 4. verlos por el backend
-# Ctrl+C en el consumidor: imprime la latencia promedio
-./streaming/stream.sh borrar                   # 5. SIEMPRE: borrar el stream
+./scripts/simular.sh 30
 ```
 
-Comprueba que no quedó nada encendido (la tabla de streams debe salir vacía; el borrado puede tardar un minuto):
+Crea el stream, manda 30 vuelos (uno por segundo), los predice con la API, los guarda en MongoDB,
+muestra la latencia promedio y **borra el stream al terminar**. Los vuelos aparecen en la pestaña
+*Tiempo real* del dashboard.
+
+## 6. Pipeline en AWS (solo si hay que regenerar los datos)
+
+```bash
+./aws/levantar.sh            # todo: 01 → 02 → 03 → 04 → 05 (unos 30–40 min)
+```
+
+El clúster se apaga solo al terminar. Ver el `README.md` para los otros modos.
+
+## 7. Al terminar
+
+Comprueba que no quedó nada encendido en AWS (las dos tablas deben salir vacías):
 
 ```bash
 aws kinesis list-streams --query "StreamNames" --output table
 aws emr list-clusters --active --query "Clusters[].[Id,Status.State]" --output table
 ```
 
-## 6. Orden recomendado para la demo completa
+Después da **End Lab** en AWS Academy.
 
-1. API (`iniciar.sh api`) → 2. Backend (`iniciar.sh backend`) → 3. Dashboard (`iniciar.sh dashboard`) → 4. Kinesis (sección 5).
-
-## 7. Problemas frecuentes
+## 8. Problemas frecuentes
 
 | Mensaje | Causa y solución |
 |---|---|
-| `error: externally-managed-environment` | Usaste `pip` fuera del venv. Usa `./scripts/preparar_entorno.sh` o `source venv/bin/activate`. |
-| `Could not open .../compartir/modelo/modelo.txt` | Falta `compartir/` o quedó en otra carpeta. Debe existir `./compartir/modelo/modelo.txt`. |
-| `ensurepip is not available` / falla el venv | `sudo apt install python3-full python3-venv` y repite. |
-| `No se pudo conectar a Mongo` (backend) | Falta `.env` en la raíz, o tu IP no está permitida en Atlas (*Network Access*). |
-| `Failed to connect to localhost port 3000` | El backend no está corriendo: `./scripts/iniciar.sh backend` en otra terminal. |
-| `Address already in use` | Ese puerto ya está ocupado (otra copia corriendo). Ciérrala con Ctrl+C. |
-| `\r: command not found` en un `.sh` | Saltos de línea de Windows. Arregla con `sed -i 's/\r$//' archivo.sh`. |
-| `ExpiredToken` / `Unable to locate credentials` (AWS) | Las credenciales del lab caducan. Inicia el lab y copia las nuevas. |
-| `ResourceNotFoundException` (Kinesis) | El stream no existe: `./streaming/stream.sh crear`. |
-| Consumidor no muestra nada | Se arrancó después del productor (lee solo lo nuevo). Usa `--desde-inicio` o repite el orden. |
+| `Falta preparar el entorno` | Corre `./scripts/preparar_entorno.sh`. |
+| `La API no arranco` | Revisa `/tmp/vuelos_api.log`. Casi siempre falta `compartir/` en la raíz del repo. |
+| `El backend no arranco` | Revisa `/tmp/vuelos_backend.log`. Falta `.env` o tu IP no está permitida en Atlas. |
+| `Address already in use` | Ya hay una copia corriendo. Ciérrala con Ctrl+C. |
+| `El sistema no esta corriendo` (simular.sh) | Primero `./scripts/iniciar.sh` en otra terminal. |
+| `No hay credenciales de AWS validas` | Inicia el lab y copia las credenciales nuevas. |
+| `AVISO: no se pudo borrar el stream` | Bórralo a mano: `./streaming/stream.sh borrar`. |
+| `\r: command not found` en un `.sh` | Saltos de línea de Windows: `sed -i 's/\r$//' archivo.sh`. |
+| `error: externally-managed-environment` | Usaste `pip` fuera del venv. Usa `./scripts/preparar_entorno.sh`. |
 
-## 8. Costos (AWS Academy, presupuesto de $50 por cuenta)
+## 9. Costos (AWS Academy, $50 por cuenta)
 
-- Un stream de Kinesis cobra **por hora encendido**: bórralo siempre al terminar.
-- Un clúster EMR se apaga solo (`--auto-terminate`); una corrida del pipeline cuesta ~$0.20–0.30.
+- Un stream de Kinesis cobra **por hora encendido**; `simular.sh` lo borra solo al terminar.
+- Un clúster EMR se apaga solo; una corrida del pipeline cuesta unos $0.20–0.30.
 - S3 (~4 GB) cuesta menos de $0.10 al mes.
