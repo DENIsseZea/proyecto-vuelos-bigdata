@@ -12,6 +12,7 @@ export const horaDia = () => pedir("/api/hora-dia");
 export const modelo = () => pedir("/api/modelo");
 export const predicciones = filtros => pedir("/api/predicciones?" + new URLSearchParams(filtros));
 export const tiempoReal = () => pedir("/api/tiempo-real?limite=50");
+export const vuelosActivos = filtros => pedir("/api/vuelos-activos?" + new URLSearchParams(filtros));
 
 export const predecir = vuelo => pedir("/api/predecir", {
   method: "POST",

@@ -37,6 +37,12 @@ else
   echo "      .env .............. FALTA: crea el archivo .env en la raiz (ver docs/COMO_EJECUTAR.md)"
   falta=1
 fi
+if [ -f .env ] && grep -q '^AIRLABS_API_KEY=.' .env; then
+  echo "      AirLabs API ....... OK"
+else
+  echo "      AirLabs API ....... FALTA: agrega AIRLABS_API_KEY al .env (ver docs/COMO_EJECUTAR.md)"
+  falta=1
+fi
 command -v aws >/dev/null && echo "      AWS CLI ........... OK (solo hace falta para Kinesis)" \
                           || echo "      AWS CLI ........... no instalada (solo hace falta para Kinesis)"
 

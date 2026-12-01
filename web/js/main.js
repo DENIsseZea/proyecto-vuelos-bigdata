@@ -5,9 +5,10 @@ import * as mapa from "./vistas/mapa.js";
 import * as modelo from "./vistas/modelo.js";
 import * as predicciones from "./vistas/predicciones.js";
 import * as tiempo from "./vistas/tiempo-real.js";
+import * as vuelosActivos from "./vistas/vuelos-activos.js";
 import * as consulta from "./vistas/consulta.js";
 
-const VISTAS = { resumen, mapa, modelo, predicciones, tiempo, consulta };
+const VISTAS = { resumen, mapa, modelo, predicciones, tiempo, vuelosActivos, consulta };
 const cargadas = new Set();
 
 function mostrarError(msg) {

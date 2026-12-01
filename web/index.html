@@ -25,6 +25,7 @@
       <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-modelo" data-vista="modelo" type="button">Modelo</button></li>
       <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-predicciones" data-vista="predicciones" type="button">Predicciones</button></li>
       <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-tiempo" data-vista="tiempo" type="button">Tiempo real</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-vuelos-activos" data-vista="vuelosActivos" type="button">Vuelos activos</button></li>
       <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-consulta" data-vista="consulta" type="button">Consulta tu vuelo</button></li>
     </ul>
   </div>
@@ -149,6 +150,57 @@
             <thead><tr><th>Recibido</th><th>Aerolínea</th><th>Vuelo</th><th>Ruta</th><th>Fecha</th><th>Salida</th>
               <th>Prob. de retraso</th><th>Riesgo</th></tr></thead>
             <tbody id="tabla-tiempo"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VUELOS ACTIVOS AIRLABS -->
+    <section class="tab-pane fade" id="tab-vuelos-activos">
+      <div class="tarjeta mb-3">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+          <div>
+            <h2>Seguimiento global de vuelos activos</h2>
+            <p class="nota mb-2" id="airlabs-resumen">Datos de posición en vivo de AirLabs. Actualización automática cada 60 segundos.</p>
+          </div>
+          <button class="btn btn-primario" id="airlabs-actualizar" type="button">Actualizar ahora</button>
+        </div>
+        <form class="row g-2 mt-1 mb-3" id="form-vuelos-activos">
+          <div class="col-6 col-md-3">
+            <label class="form-label" for="airlabs-vuelo">Vuelo</label>
+            <input class="form-control" id="airlabs-vuelo" placeholder="DL123">
+          </div>
+          <div class="col-6 col-md-3">
+            <label class="form-label" for="airlabs-aerolinea">Aerolínea (IATA)</label>
+            <input class="form-control" id="airlabs-aerolinea" placeholder="DL">
+          </div>
+          <div class="col-6 col-md-3">
+            <label class="form-label" for="airlabs-origen">Origen (IATA)</label>
+            <input class="form-control" id="airlabs-origen" placeholder="ATL">
+          </div>
+          <div class="col-6 col-md-3">
+            <label class="form-label" for="airlabs-destino">Destino (IATA)</label>
+            <input class="form-control" id="airlabs-destino" placeholder="JFK">
+          </div>
+          <div class="col-12 d-flex gap-2">
+            <button class="btn btn-primario" type="submit">Buscar vuelos</button>
+            <button class="btn btn-outline-secondary" type="reset">Limpiar filtros</button>
+          </div>
+        </form>
+        <div class="alert alert-danger d-none" id="airlabs-error" role="alert"></div>
+        <div class="nota" id="airlabs-estado" aria-live="polite">Esperando consulta…</div>
+        <div id="mapa-vuelos-activos"></div>
+      </div>
+      <div class="tarjeta">
+        <h2>Vuelos reportados</h2>
+        <p class="nota">La tabla muestra hasta 100 resultados; selecciona una posición en el mapa para ver el vuelo.</p>
+        <div class="table-responsive">
+          <table class="table tabla table-hover align-middle">
+            <thead><tr><th>Vuelo</th><th>Aerolínea</th><th>Ruta</th><th>Estado</th>
+              <th>Altitud</th><th>Velocidad</th><th>Dirección</th><th>Señal recibida</th></tr></thead>
+            <tbody id="tabla-vuelos-activos">
+              <tr><td colspan="8" class="nota">Consultando vuelos activos…</td></tr>
+            </tbody>
           </table>
         </div>
       </div>

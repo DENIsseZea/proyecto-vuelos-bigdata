@@ -59,6 +59,7 @@ body { background: var(--fondo); color: var(--texto); font-family: system-ui, -a
 
 /* mapa */
 #mapa { height: 620px; border-radius: 10px; }
+#mapa-vuelos-activos { height: 520px; border-radius: 10px; }
 .leyenda { margin-left: .9rem; white-space: nowrap; }
 .leyenda i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: .3rem; }
 

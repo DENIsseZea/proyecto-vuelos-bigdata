@@ -35,10 +35,12 @@ ls compartir/modelo/        # debe mostrar modelo.txt, categorias.json, metricas
 ```
 MONGO_URI=mongodb+srv://TU_USUARIO:TU_CONTRASEÑA@CLUSTER.mongodb.net/
 MONGO_DB=Vuelos
+AIRLABS_API_KEY=TU_CLAVE_REGENERADA
 ```
 
-No subas este archivo a Git ni lo pegues en chats públicos. Tu IP debe estar permitida en Atlas
-(*Network Access*).
+Agrega una clave nueva de AirLabs desde tu dashboard. La clave compartida anteriormente debe
+regenerarse. No subas `.env` a Git ni pongas la clave en el frontend. Tu IP debe estar permitida
+en Atlas (*Network Access*).
 
 ## 3. Preparar el entorno (una sola vez)
 
@@ -64,6 +66,7 @@ Abre **http://localhost:3000**. Ctrl+C apaga todo.
 | Modelo | Desempeño del modelo explicado en palabras simples |
 | Predicciones | Vuelos de nov–dic con su probabilidad de retraso, con filtros |
 | Tiempo real | Vuelos que llegan por Kinesis |
+| Vuelos activos | Posiciones globales de AirLabs; filtros por vuelo, aerolínea y aeropuertos; actualiza cada 60 segundos |
 | Consulta tu vuelo | Predice el riesgo de un vuelo nuevo con el modelo |
 
 Para comprobar que la API calcula igual que el modelo en EMR (con el sistema corriendo, en otra terminal):

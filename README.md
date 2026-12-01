@@ -18,6 +18,7 @@ S3 raw/ ──► EMR (Spark): 01 limpieza → 02 enriquecimiento → 03 agregad
                        Backend Express (puerto 3000) ──► Dashboard (web/)
                                                      │
 Kinesis (vuelos simulados) ──► consumidor ──► API de predicción (puerto 8000) ──► MongoDB tiempo_real
+AirLabs (/api/v9/flights) ──► Backend Express ──► pestaña Vuelos activos (posiciones globales)
 ```
 
 ## Stack
@@ -48,7 +49,7 @@ web/         Dashboard
   ├── index.html
   ├── css/estilos.css
   └── js/  api.js (llamadas al backend) · graficas.js (gráficas y formatos) · main.js (arranque)
-      └── vistas/  resumen · mapa · modelo · predicciones · tiempo-real · consulta
+      └── vistas/  resumen · mapa · modelo · predicciones · tiempo-real · vuelos-activos · consulta
 scripts/     preparar_entorno.sh · iniciar.sh · simular.sh
 docs/        Guía de ejecución
 local/       Versión anterior con Hadoop local (respaldo)
@@ -98,6 +99,7 @@ Todas las respuestas tienen la forma `{ "ms": ..., "datos": ... }`.
 | `GET /api/modelo` | Métricas e importancia del modelo |
 | `GET /api/predicciones?aerolinea=&origen=&destino=&fecha=&riesgo=&limite=` | Vuelos filtrados |
 | `GET /api/tiempo-real?limite=50` | Últimos vuelos de Kinesis |
+| `GET /api/vuelos-activos?flight_iata=&airline_iata=&dep_iata=&arr_iata=` | Vuelos globales en vivo de AirLabs; la clave se lee desde `AIRLABS_API_KEY` en `.env` |
 | `GET /api/aerolineas`, `/api/aeropuertos`, `/api/rutas`, `/api/riesgo-por-dia` | Consultas de ejemplo sobre las predicciones (ver `backend/consultas.md`) |
 | `POST /api/predecir` | Puente a la API de predicción |
 

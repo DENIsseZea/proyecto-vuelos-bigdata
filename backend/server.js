@@ -15,6 +15,12 @@ app.use(express.static(path.join(__dirname, "..", "web")));
 
 // direccion de la API de prediccion (FastAPI)
 const API_URL = process.env.API_URL || "http://localhost:8000";
+const AIRLABS_URL = "https://airlabs.co/api/v9/flights";
+const AIRLABS_FIELDS = [
+  "hex", "reg_number", "flag", "lat", "lng", "alt", "dir", "speed", "v_speed",
+  "flight_number", "flight_icao", "flight_iata", "dep_iata", "arr_iata",
+  "airline_iata", "aircraft_icao", "updated", "status"
+].join(",");
 
 const cliente = new MongoClient(process.env.MONGO_URI);
 let db;
@@ -174,6 +180,72 @@ app.get("/api/agregados", (req, res) => {
   responder(res, () => db.collection("agregados")
     .find({ tipo }, { projection: { _id: 0, tipo: 0 } })
     .toArray());
+});
+
+// Vuelos activos de AirLabs; la clave solo se usa en el servidor.
+app.get("/api/vuelos-activos", async (req, res) => {
+  const inicio = Date.now();
+  const apiKey = process.env.AIRLABS_API_KEY;
+  if (!apiKey) {
+    return res.status(503).json({ ms: 0, error: "Falta AIRLABS_API_KEY en el archivo .env." });
+  }
+
+  const filtros = [
+    ["flight_iata", /^[A-Z0-9]{2,10}$/],
+    ["airline_iata", /^[A-Z0-9]{2,3}$/],
+    ["dep_iata", /^[A-Z]{3}$/],
+    ["arr_iata", /^[A-Z]{3}$/]
+  ];
+  const params = new URLSearchParams({
+    api_key: apiKey,
+    _fields: AIRLABS_FIELDS
+  });
+
+  for (const [nombre, formato] of filtros) {
+    const valor = req.query[nombre];
+    if (valor === undefined || valor === "") continue;
+    if (typeof valor !== "string" || !formato.test(valor.trim().toUpperCase())) {
+      return res.status(400).json({ ms: 0, error: `Filtro ${nombre} inválido.` });
+    }
+    params.set(nombre, valor.trim().toUpperCase());
+  }
+
+  let respuesta;
+  try {
+    respuesta = await fetch(`${AIRLABS_URL}?${params}`, {
+      signal: AbortSignal.timeout(12000)
+    });
+  } catch (err) {
+    const timeout = err.name === "TimeoutError" || err.name === "AbortError";
+    return res.status(timeout ? 504 : 502).json({
+      ms: Date.now() - inicio,
+      error: timeout ? "AirLabs tardó demasiado en responder." : "No se pudo conectar con AirLabs."
+    });
+  }
+
+  let resultado;
+  try {
+    resultado = await respuesta.json();
+  } catch {
+    return res.status(502).json({ ms: Date.now() - inicio, error: "AirLabs devolvió una respuesta inválida." });
+  }
+
+  if (!respuesta.ok || resultado?.error) {
+    const detalle = typeof resultado?.error === "string"
+      ? resultado.error
+      : resultado?.error?.message || `HTTP ${respuesta.status}`;
+    return res.status(502).json({ ms: Date.now() - inicio, error: `AirLabs rechazó la consulta: ${detalle}` });
+  }
+
+  const vuelos = Array.isArray(resultado) ? resultado : resultado?.response;
+  if (!Array.isArray(vuelos)) {
+    return res.status(502).json({ ms: Date.now() - inicio, error: "AirLabs devolvió un formato de vuelos inesperado." });
+  }
+
+  res.json({
+    ms: Date.now() - inicio,
+    datos: { vuelos, consultado_en: new Date().toISOString() }
+  });
 });
 
 // 9) Puente a la API de prediccion: asi el dashboard solo habla con este servidor
