@@ -1,7 +1,7 @@
 // Configuración del dashboard
 // Cambia MODO a "backend" cuando el servidor Express (puerto 3000) esté corriendo.
 const CONFIG = {
-  MODO: "local", // "local" | "backend"
+  MODO: "backend", // "local" | "backend"
   BACKEND_URL: "http://localhost:3000",
   API_PREDICCION_URL: "http://localhost:8000",
   INTERVALO_TIEMPO_REAL_MS: 5000
@@ -9,38 +9,36 @@ const CONFIG = {
 
 // Datos locales de respaldo (misma estructura que devuelve MongoDB / Express)
 const DATOS_MOCK = {
+  // valores reales del modelo entrenado en EMR (compartir/modelo/metricas.json)
   modelo: {
-    nombre: "LightGBM (Clasificador de retraso >= 15 min)",
+    nombre: "lightgbm",
     umbral: 0.49,
-    arboles: 200,
-    filas: 7900000,
-    segundos_entrenamiento: 42.5,
-    linea_base_exactitud: 0.822,
-    metricas: {
-      exactitud: 0.764,
-      precision: 0.284,
-      recall: 0.495,
-      f1: 0.361,
-      auc: 0.665
-    },
-    matriz_confusion: {
-      tn: 912450,
-      fp: 172310,
-      fn: 118620,
-      tp: 116304
-    },
+    arboles: 256,
+    filas: { train: 5912085, valid: 685495, test: 1319684 },
+    segundos_entrenamiento: 222,
+    linea_base_exactitud: 0.8217,
+    metricas: { exactitud: 0.6879, precision: 0.2844, recall: 0.495, f1: 0.3612, auc: 0.6645 },
+    matriz_confusion: { tn: 791294, fp: 293075, fn: 118845, tp: 116470 },
     importancia: [
-      { variable: "dep_hour", porcentaje: 22.4 },
-      { variable: "airline_code", porcentaje: 15.8 },
-      { variable: "origin_code", porcentaje: 12.1 },
-      { variable: "dest_code", porcentaje: 10.6 },
-      { variable: "prcp_mm", porcentaje: 8.9 },
-      { variable: "crs_elapsed_min", porcentaje: 7.4 },
-      { variable: "day_of_month", porcentaje: 6.2 },
-      { variable: "awnd_kmh", porcentaje: 5.5 },
-      { variable: "distance_km", porcentaje: 4.8 },
-      { variable: "tmax_c", porcentaje: 3.5 },
-      { variable: "snow_mm", porcentaje: 2.8 }
+      { variable: "origin_code", porcentaje: 20.36 },
+      { variable: "dest_code", porcentaje: 18.08 },
+      { variable: "dep_hour", porcentaje: 17.41 },
+      { variable: "prcp_mm", porcentaje: 11.49 },
+      { variable: "airline_code", porcentaje: 6.92 },
+      { variable: "day_of_month", porcentaje: 6.76 },
+      { variable: "tmax_c", porcentaje: 4.48 },
+      { variable: "tmin_c", porcentaje: 3.63 },
+      { variable: "day_of_week", porcentaje: 3.03 },
+      { variable: "awnd_kmh", porcentaje: 2.39 },
+      { variable: "snow_mm", porcentaje: 1.85 },
+      { variable: "origin_lon", porcentaje: 0.62 },
+      { variable: "dest_lon", porcentaje: 0.6 },
+      { variable: "crs_elapsed_min", porcentaje: 0.59 },
+      { variable: "distance_km", porcentaje: 0.51 },
+      { variable: "snwd_mm", porcentaje: 0.46 },
+      { variable: "origin_lat", porcentaje: 0.38 },
+      { variable: "dest_lat", porcentaje: 0.22 },
+      { variable: "is_weekend", porcentaje: 0.2 }
     ]
   },
   predicciones: [

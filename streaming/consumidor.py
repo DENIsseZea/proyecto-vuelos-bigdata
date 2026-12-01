@@ -46,7 +46,7 @@ def procesar(datos, api):
     p = r.json()
     ahora = time.time()
     doc = {
-        "flight_date": ev["flight_date"], "month": int(ev["flight_date"][5:7]),
+        "flight_date": datetime.strptime(ev["flight_date"], "%Y-%m-%d"), "month": int(ev["flight_date"][5:7]),
         "airline_code": ev["airline_code"], "flight_number": ev.get("flight_number"),
         "origin_code": ev["origin_code"], "dest_code": ev["dest_code"],
         "route": f"{ev['origin_code']}-{ev['dest_code']}", "crs_dep_time": ev["crs_dep_time"],
@@ -100,8 +100,7 @@ def main(a):
                           f"prob {doc['prob_retraso']:.2f} ({doc['nivel_riesgo']})  latencia {doc['latencia_ms']} ms", flush=True)
                     if a.max and len(lat) >= a.max:
                         break
-            if not hubo:
-                time.sleep(0.5)     # GetRecords permite 5 llamadas por segundo por shard
+            time.sleep(0.25)        # GetRecords permite 5 llamadas por segundo por shard
     except KeyboardInterrupt:
         pass
     resumen(lat)

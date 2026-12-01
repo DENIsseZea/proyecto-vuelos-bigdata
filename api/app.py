@@ -18,6 +18,7 @@ from typing import Optional
 import lightgbm as lgb
 import pandas as pd
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 # misma funcion preparar() que uso el entrenamiento: asi no hay diferencias entre entrenar y predecir
@@ -137,6 +138,7 @@ def armar_fila(v: Vuelo):
 
 # ---------------------------------------------------------------- endpoints
 app = FastAPI(title="API de prediccion de retrasos", version="1.0")
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])  # el dashboard corre en otro puerto
 
 
 @app.get("/salud")

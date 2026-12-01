@@ -187,11 +187,14 @@ function pintarGraficas(aerolineas, aeropuertos, dias, extra) {
 }
 
 // 3. Desempeño del modelo LightGBM
+// en MongoDB "filas" viene como {train, valid, test}; en los datos de ejemplo es un numero
+const totalFilas = f => typeof f === "object" && f ? Object.values(f).reduce((a, b) => a + b, 0) : (f || 0);
+
 function pintarModelo(modelo) {
   const m = modelo.metricas || {};
   const base = modelo.linea_base_exactitud || 0.822;
   document.getElementById("descModelo").textContent =
-    `${modelo.nombre || "LightGBM"} · Entrenado con ${fmt(modelo.filas || 0)} vuelos · Umbral ${modelo.umbral || 0.49}`;
+    `${modelo.nombre || "LightGBM"} · Entrenado con ${fmt(totalFilas(modelo.filas))} vuelos · Umbral ${modelo.umbral || 0.49}`;
 
   document.getElementById("kpiModelo").innerHTML = `
     <div class="kpi"><div class="lbl">AUC-ROC</div><div class="val">${Number(m.auc || 0).toFixed(3)}</div><div class="sub-kpi">Poder discriminante</div></div>

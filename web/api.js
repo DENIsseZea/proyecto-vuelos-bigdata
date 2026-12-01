@@ -15,10 +15,10 @@ const Api = (() => {
     return json.datos || json.data || json.resultados || json.items || [];
   }
 
-  async function consultar(clave, rutaApi, fnLocal) {
+  async function consultar(clave, rutaApi, fnLocal, soloLocal = false) {
     const inicio = performance.now();
 
-    if (CONFIG.MODO === "backend") {
+    if (CONFIG.MODO === "backend" && !soloLocal) {
       const url = `${CONFIG.BACKEND_URL}${rutaApi}`;
       const res = await fetch(url);
       if (!res.ok) throw new Error(`Error HTTP ${res.status} en ${rutaApi}`);
@@ -39,17 +39,17 @@ const Api = (() => {
 
     async obtenerModelo() {
       const r = await consultar("modelo", "/api/modelo", () => DATOS_MOCK.modelo);
-      const doc = r.datos.modelo || r.datos.data || r.datos;
+      const doc = r.datos.datos || r.datos.modelo || r.datos.data || r.datos;
       return { modelo: doc, ms: r.ms };
     },
 
     async obtenerAerolineas() {
-      const r = await consultar("aerolineas", "/api/aerolineas", () => leerJsonl("aerolineas"));
+      const r = await consultar("aerolineas", "/api/aerolineas", () => leerJsonl("aerolineas"), true);
       return { lista: extraerLista(r.datos), ms: r.ms };
     },
 
     async obtenerAeropuertos() {
-      const r = await consultar("aeropuertos", "/api/aeropuertos", () => leerJsonl("aeropuertos"));
+      const r = await consultar("aeropuertos", "/api/aeropuertos", () => leerJsonl("aeropuertos"), true);
       return { lista: extraerLista(r.datos), ms: r.ms };
     },
 
@@ -57,12 +57,12 @@ const Api = (() => {
       const r = await consultar("rutas", `/api/rutas?limite=${limite}`, async () => {
         const todas = await leerJsonl("rutas");
         return todas.sort((a, b) => b.pct_retraso - a.pct_retraso).slice(0, limite);
-      });
+      }, true);
       return { lista: extraerLista(r.datos), ms: r.ms };
     },
 
     async obtenerRiesgoPorDia() {
-      const r = await consultar("riesgoPorDia", "/api/riesgo-por-dia", () => leerJsonl("por_dia"));
+      const r = await consultar("riesgoPorDia", "/api/riesgo-por-dia", () => leerJsonl("por_dia"), true);
       return { lista: extraerLista(r.datos), ms: r.ms };
     },
 
