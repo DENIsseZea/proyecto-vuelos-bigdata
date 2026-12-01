@@ -193,6 +193,26 @@ app.post("/api/predecir", async (req, res) => {
   }
 });
 
+// 10) Mapa de calor: % de retraso real y riesgo promedio por hora de salida y dia de la semana (nov-dic)
+app.get("/api/hora-dia", (req, res) => {
+  responder(res, () => db.collection("predicciones").aggregate([
+    { $group: {
+        _id: {
+          hora: { $mod: [{ $floor: { $divide: ["$crs_dep_time", 100] } }, 24] },
+          dia: { $isoDayOfWeek: "$flight_date" }          // 1 = lunes ... 7 = domingo
+        },
+        vuelos: { $sum: 1 },
+        retraso: { $avg: "$is_delayed_15" },
+        prob: { $avg: "$prob_retraso" }
+    } },
+    { $project: {
+        _id: 0, hora: "$_id.hora", dia: "$_id.dia", vuelos: 1,
+        pct_retraso: { $round: [{ $multiply: ["$retraso", 100] }, 1] },
+        prob_promedio: { $round: ["$prob", 3] }
+    } }
+  ]).toArray());
+});
+
 // Conectar a Mongo y luego levantar el servidor
 async function iniciar() {
   await cliente.connect();
