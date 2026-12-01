@@ -9,6 +9,6 @@
 export DATALAKE="${DATALAKE:-hdfs://100.117.197.117:9000/datalake}"
 
 # Raiz del proyecto (carpeta padre de scripts/), sin importar desde donde se llame
-export PROYECTO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-export LOGS="$PROYECTO/logs"
+export PROYECTO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+export LOGS="$PROYECTO/local/logs"
 mkdir -p "$LOGS"

@@ -1,0 +1,67 @@
+/* estilos.css - tema del dashboard (colores inspirados en aviacion) */
+:root {
+  --marino: #0B1F3A;      /* barra superior, titulos */
+  --cielo: #2E86DE;       /* acento principal */
+  --ambar: #F5A623;       /* luces de pista, riesgo medio */
+  --verde: #1ABC9C;       /* riesgo bajo */
+  --coral: #E74C3C;       /* riesgo alto */
+  --fondo: #F5F7FA;
+  --texto: #1F2D3D;
+  --gris: #6B7A90;
+  --borde: #E4E9F0;
+}
+
+body { background: var(--fondo); color: var(--texto); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+
+/* encabezado y pestanas */
+.encabezado { background: var(--marino); color: #fff; padding-top: 1.25rem; }
+.encabezado .titulo { font-size: 1.35rem; font-weight: 600; letter-spacing: .2px; }
+.encabezado .subtitulo { color: #9FB3C8; font-size: .85rem; }
+.pestanas { border: 0; gap: .25rem; }
+.pestanas .nav-link { color: #9FB3C8; border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: .75rem 1rem; }
+.pestanas .nav-link:hover { color: #fff; }
+.pestanas .nav-link.active { color: #fff; background: transparent; border-bottom-color: var(--ambar); }
+
+/* tarjetas */
+.tarjeta { background: #fff; border: 1px solid var(--borde); border-radius: 12px; padding: 1.25rem 1.4rem; height: 100%; }
+.tarjeta h2 { font-size: 1rem; font-weight: 600; color: var(--marino); margin-bottom: .25rem; }
+.nota { color: var(--gris); font-size: .85rem; margin-bottom: .75rem; }
+.grafica { width: 100%; height: 300px; }
+
+/* indicadores */
+.kpi { background: #fff; border: 1px solid var(--borde); border-left: 4px solid var(--cielo); border-radius: 12px; padding: 1rem 1.25rem; height: 100%; }
+.kpi .valor { font-size: 1.9rem; font-weight: 700; color: var(--marino); line-height: 1.2; }
+.kpi .etiqueta { color: var(--gris); font-size: .85rem; }
+.kpi .detalle { color: var(--gris); font-size: .8rem; margin-top: .35rem; }
+.kpi.ambar { border-left-color: var(--ambar); }
+.kpi.verde { border-left-color: var(--verde); }
+.kpi.coral { border-left-color: var(--coral); }
+
+/* tablas */
+.tabla { font-size: .9rem; margin-bottom: 0; }
+.tabla th { color: var(--gris); font-weight: 600; font-size: .8rem; text-transform: uppercase; letter-spacing: .3px; border-bottom-color: var(--borde); white-space: nowrap; }
+.tabla td { border-color: var(--borde); white-space: nowrap; }
+.celda-bien { background: rgba(26, 188, 156, .12) !important; }
+.celda-mal { background: rgba(245, 166, 35, .15) !important; }
+
+/* etiquetas de riesgo */
+.riesgo { display: inline-block; padding: .2rem .6rem; border-radius: 999px; font-size: .75rem; font-weight: 600; color: #fff; }
+.riesgo.bajo { background: var(--verde); }
+.riesgo.medio { background: var(--ambar); }
+.riesgo.alto { background: var(--coral); }
+
+/* formularios y botones */
+.form-label { font-size: .8rem; color: var(--gris); margin-bottom: .2rem; }
+.form-control:focus, .form-select:focus { border-color: var(--cielo); box-shadow: 0 0 0 .2rem rgba(46, 134, 222, .15); }
+.btn-primario { background: var(--cielo); color: #fff; border: 0; }
+.btn-primario:hover { background: #1f6fbe; color: #fff; }
+.separador { font-size: .8rem; font-weight: 600; color: var(--marino); border-top: 1px solid var(--borde); padding-top: .75rem; }
+
+/* mapa */
+#mapa { height: 620px; border-radius: 10px; }
+.leyenda { margin-left: .9rem; white-space: nowrap; }
+.leyenda i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: .3rem; }
+
+/* resultado de la consulta */
+.resultado-texto { text-align: center; }
+.resultado-texto .decision { font-weight: 600; color: var(--marino); }

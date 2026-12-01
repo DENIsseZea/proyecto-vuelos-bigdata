@@ -5,14 +5,14 @@ aws/config.env
 
 # Datos crudos, temporales y salidas locales
 datos_raw/
-inbox/*.csv
-inbox/procesados/*
-inbox/fallidos/*
-!inbox/procesados/.gitkeep
-!inbox/fallidos/.gitkeep
+local/inbox/*.csv
+local/inbox/procesados/*
+local/inbox/fallidos/*
+!local/inbox/procesados/.gitkeep
+!local/inbox/fallidos/.gitkeep
 # Logs y artefactos de Hadoop / Spark
-logs/*
-!logs/.gitkeep
+local/logs/*
+!local/logs/.gitkeep
 *.crc
 _SUCCESS
 metastore_db/

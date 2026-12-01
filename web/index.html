@@ -1,410 +1,195 @@
 <!doctype html>
 <html lang="es">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Plataforma Predictiva de Retrasos en Vuelos</title>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
-<style>
-:root{
-  --bg:#f6f1e9;
-  --panel:#fffdf9;
-  --panel-soft:#fbf7f0;
-  --ink:#1b2a4a;
-  --muted:#665e57;
-  --line:#e2d6c5;
-  --ok:#2d7a5e;
-  --mid:#d98a2b;
-  --bad:#b83b2b;
-  --autumn:#c85a32;
-  --sky:#3b6e8c;
-}
-*{box-sizing:border-box}
-body{
-  margin:0;
-  background:radial-gradient(circle at top right, #efe4d4 0%, var(--bg) 45%);
-  color:var(--ink);
-  font:400 15px/1.55 "IBM Plex Sans",system-ui,sans-serif;
-}
-main{max-width:1240px;margin:0 auto;padding:22px 20px 60px}
-
-.top-bar{
-  display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;
-  background:var(--ink);color:#fffdf9;
-  border-radius:10px;padding:12px 18px;margin-bottom:22px;
-  box-shadow:0 4px 14px rgba(27,42,74,0.12);
-}
-.brand-mini{display:flex;align-items:center;gap:8px;font-weight:700;letter-spacing:.03em;font-size:14px;color:#f3c68f}
-.nav-links{display:flex;gap:16px;flex-wrap:wrap;font-size:14px}
-.nav-links a{color:#f7f3ec;text-decoration:none;font-weight:500;padding:3px 0;border-bottom:2px solid transparent}
-.nav-links a:hover{color:#f3c68f;border-bottom-color:#f3c68f}
-.modo-box{display:flex;align-items:center;gap:8px;font-size:13px;color:#dfd6c9}
-.modo-box button{border-color:#53668f;background:rgba(255,255,255,.08);color:#fffdf9}
-.modo-box button[aria-pressed=true]{background:var(--autumn);border-color:var(--autumn);color:#fff}
-
-.hero{
-  background:linear-gradient(135deg, #fffdf9 0%, #f9efe1 100%);
-  border:1px solid var(--line);
-  border-left:6px solid var(--autumn);
-  border-radius:10px;
-  padding:22px 24px;
-  margin-bottom:20px;
-}
-.hero-tag{
-  display:inline-flex;align-items:center;gap:6px;
-  font-family:"IBM Plex Mono",monospace;font-size:12px;font-weight:600;
-  color:var(--autumn);background:#f9e8dc;border:1px solid #ecc6ad;
-  padding:3px 10px;border-radius:20px;margin-bottom:10px;
-}
-h1{font-size:clamp(25px,3.8vw,40px);line-height:1.15;font-weight:700;margin:0 0 8px;max-width:28ch;color:var(--ink)}
-.sub{color:var(--muted);max-width:74ch;margin:0;font-size:15px}
-
-.sec-title{
-  font-size:20px;font-weight:700;margin:34px 0 12px;padding-bottom:8px;
-  border-bottom:2px dashed var(--line);
-  display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;
-  color:var(--ink);
-}
-.sec-title span:first-child{display:inline-flex;align-items:center;gap:8px}
-.badge-ms{
-  font-family:"IBM Plex Mono",monospace;font-size:12px;font-weight:600;
-  background:#edf3f7;color:var(--sky);border:1px solid #c5d7e3;
-  padding:3px 10px;border-radius:14px;
-}
-
-.panel{
-  background:var(--panel);
-  border:1px solid var(--line);
-  border-radius:10px;
-  padding:18px;
-  box-shadow:0 2px 8px rgba(74,53,32,0.04);
-}
-.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
-button{
-  font:inherit;font-size:14px;font-weight:500;padding:6px 14px;
-  border:1px solid #c9b9a3;background:var(--panel-soft);color:var(--ink);
-  border-radius:6px;cursor:pointer;transition:all .15s ease;
-}
-button[aria-pressed=true], button.primary{background:var(--autumn);border-color:var(--autumn);color:#fff}
-button:hover{filter:brightness(0.96)}
-button:focus-visible, input:focus-visible, select:focus-visible{outline:3px solid var(--sky);outline-offset:1px}
-
-.leyenda{margin-left:auto;display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
-.grad{width:135px;height:10px;border-radius:5px;background:linear-gradient(90deg,#2d7a5e,#d98a2b,#b83b2b)}
-#map{height:500px;border-radius:8px;border:1px solid var(--line)}
-
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(350px,1fr));gap:16px;margin-top:16px}
-.panel h3{font-size:16px;font-weight:700;margin:0 0 3px;color:var(--ink)}
-.panel p.desc{margin:0 0 12px;color:var(--muted);font-size:13px}
-.chart{position:relative;height:260px}
-.chart.alto{height:540px}
-.ancho{grid-column:1/-1}
-
-.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:16px}
-.kpi{background:var(--panel-soft);border:1px solid var(--line);border-top:3px solid var(--sky);border-radius:8px;padding:12px}
-.kpi:nth-child(2){border-top-color:var(--autumn)}
-.kpi:nth-child(3){border-top-color:var(--mid)}
-.kpi:nth-child(4){border-top-color:var(--ok)}
-.kpi .lbl{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
-.kpi .val{font-family:"IBM Plex Mono",monospace;font-size:23px;font-weight:600;margin-top:3px;color:var(--ink)}
-.kpi .sub-kpi{font-size:12px;color:var(--muted)}
-
-.matriz{width:100%;border-collapse:collapse;text-align:center;font-size:14px;margin-top:8px}
-.matriz th, .matriz td{border:1px solid var(--line);padding:10px 8px}
-.matriz th{background:var(--panel-soft);font-weight:600;color:var(--ink)}
-.celda-ok{background:#e5f3ed;color:#1d5943;font-weight:600}
-.celda-err{background:#f9e7e4;color:#8f2b1e}
-
-.filtros{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px;align-items:end}
-.campo{display:flex;flex-direction:column;gap:4px;font-size:13px}
-.campo label{font-weight:600;color:var(--muted)}
-input, select{
-  font:inherit;font-size:14px;padding:7px 10px;
-  border:1px solid #d4c6b3;border-radius:6px;background:#fff;color:var(--ink);
-}
-
-.tabla-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
-table.datos{width:100%;border-collapse:collapse;font-size:14px}
-table.datos th, table.datos td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);white-space:nowrap}
-table.datos th{background:var(--ink);color:#f7f3ec;font-weight:600;font-size:12px;letter-spacing:.03em;text-transform:uppercase}
-table.datos tr:nth-child(even){background:var(--panel-soft)}
-table.datos tr:hover{background:#f4eadc}
-.iata{font-family:"IBM Plex Mono",monospace;font-weight:600;color:var(--ink)}
-
-.pill{display:inline-block;padding:2px 9px;border-radius:12px;font-size:12px;font-weight:600;text-transform:capitalize}
-.pill.bajo{background:#e3f3ec;color:#1d5943}
-.pill.medio{background:#fcf0dc;color:#995b12}
-.pill.alto{background:#f9e4e1;color:#942c1f}
-
-.tiempos-lista{display:flex;flex-wrap:wrap;gap:8px}
-.tiempo-chip{
-  font-family:"IBM Plex Mono",monospace;font-size:12px;
-  background:var(--panel-soft);border:1px solid var(--line);
-  border-radius:6px;padding:4px 9px;color:var(--ink);
-}
-
-.resultado-pred{margin-top:14px;padding:14px 16px;border-radius:8px;background:var(--panel-soft);border:1px solid var(--line);display:none}
-.error-banner{background:#f9e4e1;border:1px solid #dfb0a9;color:#8f2b1e;padding:10px 14px;border-radius:8px;margin-bottom:16px;font-size:14px;display:none}
-footer{margin-top:36px;padding-top:14px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Retrasos en vuelos comerciales</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="css/estilos.css">
 </head>
 <body>
-<main>
-  <nav class="top-bar" aria-label="Navegación principal">
-    <div class="brand-mini">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>
-      <span>AERO·METEO ANALYTICS</span>
-    </div>
-    <div class="nav-links">
-      <a href="#sec-mapa">Radar y Rutas</a>
-      <a href="#sec-graficas">Clima y Aerolíneas</a>
-      <a href="#sec-modelo">Modelo ML</a>
-      <a href="#sec-predicciones">Tablero de Vuelos</a>
-      <a href="#sec-tiempo-real">Tiempo Real</a>
-      <a href="#sec-simulador">Consulta tu Vuelo</a>
-    </div>
-    <div class="modo-box">
-      <span>Fuente:</span>
-      <button id="btnModoLocal" aria-pressed="true">Local (.jsonl)</button>
-      <button id="btnModoBackend" aria-pressed="false">Backend (:3000)</button>
-    </div>
-  </nav>
 
-  <div id="errorBanner" class="error-banner"></div>
-
-  <header class="hero">
-    <div class="hero-tag">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z"/></svg>
-      <span>TEMPORADA OTOÑO–INVIERNO · BTS + NOAA + OPENFLIGHTS</span>
+<header class="encabezado">
+  <div class="container-xxl">
+    <div class="d-flex justify-content-between align-items-end flex-wrap gap-2">
+      <div>
+        <div class="titulo">Plataforma predictiva de retrasos en vuelos</div>
+        <div class="subtitulo">Vuelos comerciales de EE. UU. 2019 · BTS, NOAA y OpenFlights · AWS + MongoDB + LightGBM</div>
+      </div>
     </div>
-    <h1 id="titular">Cargando datos meteorológicos y de vuelo…</h1>
-    <p class="sub" id="sub"></p>
-  </header>
-
-  <section class="panel" style="margin-bottom:20px" aria-label="Tiempos de respuesta">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px">
-      <strong style="font-size:14px">Telemetría de consultas (tiempos de respuesta en ms)</strong>
-      <span id="estadoConexion" style="font-size:13px;color:var(--muted)">Modo actual: local</span>
-    </div>
-    <div id="tiemposLista" class="tiempos-lista"></div>
-  </section>
-
-  <h2 id="sec-mapa" class="sec-title">
-    <span>
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="var(--autumn)" aria-hidden="true"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 0 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>
-      1. Radar geográfico de aeropuertos y corredores aéreos
-    </span>
-    <span id="msMapa" class="badge-ms">— ms</span>
-  </h2>
-  <section class="panel" aria-label="Mapa de aeropuertos y rutas">
-    <div class="bar">
-      <button id="bAero" aria-pressed="true">Aeropuertos</button>
-      <button id="bRutas" aria-pressed="false">Rutas más riesgosas (Top 50)</button>
-      <span class="leyenda">10 % <span class="grad"></span> 30 %+ de retraso</span>
-    </div>
-    <div id="map"></div>
-  </section>
-
-  <h2 id="sec-graficas" class="sec-title">
-    <span>
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="var(--sky)" aria-hidden="true"><path d="M6.76 4.84l-1.8-1.79-1.41 1.41 1.79 1.79 1.42-1.41zM4 10.5H1v2h3v-2zm9-9.95h-2V3.5h2V.55zm7.45 3.91l-1.41-1.41-1.79 1.79 1.41 1.41 1.79-1.79zm-3.21 13.7l1.79 1.8 1.41-1.41-1.8-1.79-1.4 1.4zM20 10.5v2h3v-2h-3zm-8-5c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6zm-1 16.95h2V19.5h-2v2.95zm-7.45-3.91l1.41 1.41 1.79-1.8-1.41-1.41-1.79 1.8z"/></svg>
-      2. Impacto por aerolínea, aeropuerto, horario y clima
-    </span>
-    <span id="msGraficas" class="badge-ms">— ms</span>
-  </h2>
-  <div class="grid">
-    <section class="panel">
-      <h3>Riesgo por día de la semana</h3>
-      <p class="desc">Porcentaje de vuelos con retraso de 15 min o más.</p>
-      <div class="chart"><canvas id="cDia"></canvas></div>
-    </section>
-    <section class="panel">
-      <h3>Top 15 aeropuertos más riesgosos</h3>
-      <p class="desc">Terminales de origen con mayor tasa de retraso (mín. 5,000 vuelos).</p>
-      <div class="chart"><canvas id="cTopAero"></canvas></div>
-    </section>
-    <section class="panel">
-      <h3>Por hora de salida programada</h3>
-      <p class="desc">El efecto dominó acumula retrasos durante la jornada.</p>
-      <div class="chart"><canvas id="cHora"></canvas></div>
-    </section>
-    <section class="panel">
-      <h3>Por clima en aeropuerto de origen</h3>
-      <p class="desc">Precipitación, nieve y condiciones secas (estaciones NOAA).</p>
-      <div class="chart"><canvas id="cClima"></canvas></div>
-    </section>
-    <section class="panel ancho">
-      <h3>Riesgo por aerolínea operadora</h3>
-      <p class="desc">Comparativa entre líneas aéreas comerciales ordenadas por porcentaje de retraso.</p>
-      <div class="chart alto"><canvas id="cAero"></canvas></div>
-    </section>
+    <ul class="nav pestanas mt-3" role="tablist">
+      <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-resumen" data-vista="resumen" type="button">Resumen</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-mapa" data-vista="mapa" type="button">Mapa</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-modelo" data-vista="modelo" type="button">Modelo</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-predicciones" data-vista="predicciones" type="button">Predicciones</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-tiempo" data-vista="tiempo" type="button">Tiempo real</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-consulta" data-vista="consulta" type="button">Consulta tu vuelo</button></li>
+    </ul>
   </div>
+</header>
 
-  <h2 id="sec-modelo" class="sec-title">
-    <span>3. Desempeño del modelo predictivo (LightGBM)</span>
-    <span id="msModelo" class="badge-ms">— ms</span>
-  </h2>
-  <div class="grid">
-    <section class="panel">
-      <h3>Métricas en prueba (nov–dic 2019) vs. línea base</h3>
-      <p class="desc" id="descModelo">Cargando métricas del modelo…</p>
-      <div id="kpiModelo" class="kpi-grid"></div>
-      <h3 style="margin-top:14px">Matriz de confusión (umbral 0.49)</h3>
-      <div id="matrizConfusion"></div>
+<main class="container-xxl py-4">
+  <div id="error" class="alert alert-danger d-none"></div>
+
+  <div class="tab-content">
+
+    <!-- RESUMEN -->
+    <section class="tab-pane fade show active" id="tab-resumen">
+      <div class="row g-3 mb-3" id="kpis"></div>
+      <div class="row g-3">
+        <div class="col-12"><div class="tarjeta">
+          <h2>¿Cuándo es más riesgoso volar?</h2>
+          <p class="nota">Porcentaje de vuelos que llegaron con 15 min o más de retraso, por hora de salida y día de la semana (noviembre y diciembre 2019).</p>
+          <div class="grafica" id="g-calor" style="height: 330px"></div>
+        </div></div>
+        <div class="col-lg-6"><div class="tarjeta">
+          <h2>Retraso por hora de salida</h2>
+          <p class="nota">Porcentaje de vuelos con retraso de 15 min o más (todo 2019).</p>
+          <div class="grafica" id="g-hora"></div>
+        </div></div>
+        <div class="col-lg-6"><div class="tarjeta">
+          <h2>Retraso por mes</h2>
+          <p class="nota">Porcentaje de vuelos con retraso de 15 min o más (todo 2019).</p>
+          <div class="grafica" id="g-mes"></div>
+        </div></div>
+        <div class="col-lg-6"><div class="tarjeta">
+          <h2>Retraso según el clima del día</h2>
+          <p class="nota">Clima en el aeropuerto de origen (estaciones NOAA).</p>
+          <div class="grafica" id="g-clima"></div>
+        </div></div>
+        <div class="col-lg-6"><div class="tarjeta">
+          <h2>Retraso por día de la semana</h2>
+          <p class="nota">Porcentaje de vuelos con retraso de 15 min o más (todo 2019).</p>
+          <div class="grafica" id="g-dia"></div>
+        </div></div>
+        <div class="col-12"><div class="tarjeta">
+          <h2>Retraso por aerolínea</h2>
+          <p class="nota">De mayor a menor porcentaje de retraso (todo 2019).</p>
+          <div class="grafica" id="g-aerolineas" style="height: 620px"></div>
+        </div></div>
+      </div>
     </section>
-    <section class="panel">
-      <h3>Importancia de variables meteorológicas y operativas</h3>
-      <p class="desc">Peso relativo de cada factor en la predicción previa al despegue.</p>
-      <div class="chart" style="height:360px"><canvas id="cImportancia"></canvas></div>
+
+    <!-- MAPA -->
+    <section class="tab-pane fade" id="tab-mapa">
+      <div class="tarjeta">
+        <h2>Aeropuertos y rutas con más retraso (2019)</h2>
+        <p class="nota">
+          Círculos: aeropuertos de origen (el tamaño indica cuántos vuelos tiene). Líneas: las 20 rutas con mayor porcentaje de retraso.
+          <span class="leyenda"><i style="background: var(--verde)"></i>menos de 15 %</span>
+          <span class="leyenda"><i style="background: var(--ambar)"></i>15 a 20 %</span>
+          <span class="leyenda"><i style="background: var(--coral)"></i>más de 20 %</span>
+        </p>
+        <div id="mapa"></div>
+      </div>
     </section>
+
+    <!-- MODELO -->
+    <section class="tab-pane fade" id="tab-modelo">
+      <div class="tarjeta mb-3">
+        <h2>¿Qué hace el modelo?</h2>
+        <p class="mb-0" id="modelo-descripcion"></p>
+      </div>
+      <div class="row g-3 mb-3" id="modelo-kpis"></div>
+      <div class="row g-3">
+        <div class="col-lg-6"><div class="tarjeta">
+          <h2>Modelo contra la línea base</h2>
+          <p class="nota">La línea base es decir siempre "a tiempo": acierta mucho porque la mayoría de los vuelos llegan a tiempo, pero nunca detecta un retraso.</p>
+          <table class="table tabla" id="tabla-comparacion"></table>
+          <h2 class="mt-4">Aciertos y errores en noviembre y diciembre</h2>
+          <table class="table tabla text-center" id="tabla-matriz"></table>
+        </div></div>
+        <div class="col-lg-6"><div class="tarjeta">
+          <h2>¿Qué datos pesan más en la predicción?</h2>
+          <p class="nota">Las 10 variables más importantes para el modelo.</p>
+          <div class="grafica" id="g-importancia" style="height: 440px"></div>
+        </div></div>
+      </div>
+    </section>
+
+    <!-- PREDICCIONES -->
+    <section class="tab-pane fade" id="tab-predicciones">
+      <div class="tarjeta">
+        <h2>Predicciones del modelo (noviembre y diciembre 2019)</h2>
+        <p class="nota">Vuelos que el modelo nunca vio al entrenar. "Real" es lo que pasó en realidad.</p>
+        <form class="row g-2 mb-3" id="form-filtros">
+          <div class="col-6 col-md-2"><input class="form-control" id="f-aerolinea" placeholder="Aerolínea (DL)"></div>
+          <div class="col-6 col-md-2"><input class="form-control" id="f-origen" placeholder="Origen (ATL)"></div>
+          <div class="col-6 col-md-2"><input class="form-control" id="f-destino" placeholder="Destino (JFK)"></div>
+          <div class="col-6 col-md-2"><input class="form-control" type="date" id="f-fecha" min="2019-11-01" max="2019-12-31"></div>
+          <div class="col-6 col-md-2">
+            <select class="form-select" id="f-riesgo">
+              <option value="">Cualquier riesgo</option>
+              <option value="alto">Riesgo alto</option>
+              <option value="medio">Riesgo medio</option>
+              <option value="bajo">Riesgo bajo</option>
+            </select>
+          </div>
+          <div class="col-6 col-md-2"><button class="btn btn-primario w-100" type="submit">Buscar</button></div>
+        </form>
+        <div class="table-responsive">
+          <table class="table tabla table-hover align-middle">
+            <thead><tr><th>Fecha</th><th>Aerolínea</th><th>Vuelo</th><th>Ruta</th><th>Salida</th>
+              <th>Prob. de retraso</th><th>Riesgo</th><th>Predicción</th><th>Real</th></tr></thead>
+            <tbody id="tabla-predicciones"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TIEMPO REAL -->
+    <section class="tab-pane fade" id="tab-tiempo">
+      <div class="tarjeta">
+        <h2>Vuelos en tiempo real</h2>
+        <p class="nota" id="tiempo-resumen">Kinesis → API de predicción → MongoDB. Se actualiza cada 5 segundos.</p>
+        <div class="table-responsive">
+          <table class="table tabla table-hover align-middle">
+            <thead><tr><th>Recibido</th><th>Aerolínea</th><th>Vuelo</th><th>Ruta</th><th>Fecha</th><th>Salida</th>
+              <th>Prob. de retraso</th><th>Riesgo</th></tr></thead>
+            <tbody id="tabla-tiempo"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- CONSULTA -->
+    <section class="tab-pane fade" id="tab-consulta">
+      <div class="row g-3">
+        <div class="col-lg-7"><div class="tarjeta">
+          <h2>Datos del vuelo</h2>
+          <p class="nota">El modelo calcula el riesgo de que el vuelo llegue con 15 min o más de retraso. El clima es opcional.</p>
+          <form class="row g-3" id="form-consulta">
+            <div class="col-4"><label class="form-label">Aerolínea</label><input class="form-control" id="c-aerolinea" value="DL" required></div>
+            <div class="col-4"><label class="form-label">Origen</label><input class="form-control" id="c-origen" value="ATL" required></div>
+            <div class="col-4"><label class="form-label">Destino</label><input class="form-control" id="c-destino" value="JFK" required></div>
+            <div class="col-4"><label class="form-label">Fecha</label><input class="form-control" type="date" id="c-fecha" value="2019-12-20" required></div>
+            <div class="col-4"><label class="form-label">Hora de salida</label><input class="form-control" type="time" id="c-hora" value="18:00" required></div>
+            <div class="col-4"><label class="form-label">Duración (min)</label><input class="form-control" type="number" id="c-duracion" value="135"></div>
+            <div class="col-12"><div class="separador">Clima esperado (opcional)</div></div>
+            <div class="col-4"><label class="form-label">Lluvia (mm)</label><input class="form-control" type="number" step="0.1" id="c-lluvia"></div>
+            <div class="col-4"><label class="form-label">Nieve (mm)</label><input class="form-control" type="number" step="0.1" id="c-nieve"></div>
+            <div class="col-4"><label class="form-label">Viento (km/h)</label><input class="form-control" type="number" step="0.1" id="c-viento"></div>
+            <div class="col-4"><label class="form-label">Temp. máxima (°C)</label><input class="form-control" type="number" step="0.1" id="c-tmax"></div>
+            <div class="col-4"><label class="form-label">Temp. mínima (°C)</label><input class="form-control" type="number" step="0.1" id="c-tmin"></div>
+            <div class="col-4 d-flex align-items-end"><button class="btn btn-primario w-100" type="submit">Calcular riesgo</button></div>
+          </form>
+        </div></div>
+        <div class="col-lg-5"><div class="tarjeta">
+          <h2>Resultado</h2>
+          <div class="grafica" id="g-medidor" style="height: 240px"></div>
+          <div id="resultado-consulta"><p class="nota text-center">Llena los datos y presiona "Calcular riesgo".</p></div>
+        </div></div>
+      </div>
+    </section>
+
   </div>
-
-  <h2 id="sec-predicciones" class="sec-title">
-    <span>4. Tablero de predicciones (nov–dic 2019)</span>
-    <span id="msPredicciones" class="badge-ms">— ms</span>
-  </h2>
-  <section class="panel">
-    <form id="formFiltros" class="filtros">
-      <div class="campo">
-        <label for="fAerolinea">Aerolínea (IATA)</label>
-        <input id="fAerolinea" type="text" maxlength="3" placeholder="Ej. DL, AA">
-      </div>
-      <div class="campo">
-        <label for="fOrigen">Origen</label>
-        <input id="fOrigen" type="text" maxlength="3" placeholder="Ej. ATL, ORD">
-      </div>
-      <div class="campo">
-        <label for="fDestino">Destino</label>
-        <input id="fDestino" type="text" maxlength="3" placeholder="Ej. JFK, LAX">
-      </div>
-      <div class="campo">
-        <label for="fFecha">Fecha</label>
-        <input id="fFecha" type="date" min="2019-11-01" max="2019-12-31">
-      </div>
-      <div class="campo">
-        <label for="fRiesgo">Nivel de riesgo</label>
-        <select id="fRiesgo">
-          <option value="">Todos</option>
-          <option value="bajo">Bajo (≤ 33%)</option>
-          <option value="medio">Medio (34% - 66%)</option>
-          <option value="alto">Alto (> 66%)</option>
-        </select>
-      </div>
-      <div class="campo" style="flex-direction:row;gap:6px">
-        <button type="submit" class="primary">Filtrar</button>
-        <button type="button" id="btnLimpiarFiltros">Limpiar</button>
-      </div>
-    </form>
-
-    <div class="tabla-wrap">
-      <table class="datos">
-        <thead>
-          <tr>
-            <th>Fecha</th>
-            <th>Aerolínea</th>
-            <th>Vuelo</th>
-            <th>Ruta</th>
-            <th>Salida</th>
-            <th>Prob. retraso</th>
-            <th>Predicción</th>
-            <th>Real</th>
-            <th>Riesgo</th>
-          </tr>
-        </thead>
-        <tbody id="tbodyPredicciones">
-          <tr><td colspan="9">Cargando predicciones…</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <h2 id="sec-tiempo-real" class="sec-title">
-    <span>5. Flujo en tiempo real (Kinesis → MongoDB)</span>
-    <span id="msTiempoReal" class="badge-ms">— ms</span>
-  </h2>
-  <section class="panel">
-    <div class="bar">
-      <button id="btnPausarTR" aria-pressed="false">Pausar actualización (5s)</button>
-      <span id="estadoTR" style="font-size:13px;color:var(--muted)">Actualizando cada 5 segundos…</span>
-    </div>
-    <div class="tabla-wrap">
-      <table class="datos">
-        <thead>
-          <tr>
-            <th>Recibido en</th>
-            <th>Aerolínea</th>
-            <th>Vuelo</th>
-            <th>Ruta</th>
-            <th>Salida</th>
-            <th>Prob. retraso</th>
-            <th>Riesgo</th>
-            <th>Latencia</th>
-          </tr>
-        </thead>
-        <tbody id="tbodyTiempoReal">
-          <tr><td colspan="8">Esperando eventos en tiempo real…</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <h2 id="sec-simulador" class="sec-title">
-    <span>6. Consulta tu vuelo (API de predicción :8000)</span>
-    <span id="msPredecir" class="badge-ms">— ms</span>
-  </h2>
-  <section class="panel">
-    <p class="desc">Ingresa los datos de itinerario y clima esperado antes del despegue para calcular el riesgo de retraso (≥ 15 min).</p>
-    <form id="formPredecir" class="filtros">
-      <div class="campo">
-        <label for="pAero">Aerolínea</label>
-        <input id="pAero" type="text" value="DL" maxlength="3" required>
-      </div>
-      <div class="campo">
-        <label for="pOrigen">Origen</label>
-        <input id="pOrigen" type="text" value="ATL" maxlength="3" required>
-      </div>
-      <div class="campo">
-        <label for="pDestino">Destino</label>
-        <input id="pDestino" type="text" value="JFK" maxlength="3" required>
-      </div>
-      <div class="campo">
-        <label for="pFecha">Fecha</label>
-        <input id="pFecha" type="date" value="2019-12-20" required>
-      </div>
-      <div class="campo">
-        <label for="pHora">Hora salida (HHMM)</label>
-        <input id="pHora" type="number" value="1800" min="0" max="2359" required>
-      </div>
-      <div class="campo">
-        <label for="pDuracion">Duración (min)</label>
-        <input id="pDuracion" type="number" value="135" min="15" max="900" required>
-      </div>
-      <div class="campo">
-        <label for="pLluvia">Lluvia (mm, opcional)</label>
-        <input id="pLluvia" type="number" step="0.1" value="12.0" min="0">
-      </div>
-      <div class="campo">
-        <label for="pViento">Viento (km/h, opcional)</label>
-        <input id="pViento" type="number" step="0.1" value="18.0" min="0">
-      </div>
-      <div class="campo">
-        <button type="submit" class="primary">Predecir retraso</button>
-      </div>
-    </form>
-    <div id="resultadoPred" class="resultado-pred"></div>
-  </section>
-
-  <footer>
-    <span>Fuentes: BTS On-Time Performance, NOAA GHCN-D y OpenFlights.</span>
-    <span>Arquitectura: AWS S3 · EMR · Glue · MongoDB Atlas</span>
-  </footer>
 </main>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="config.js"></script>
-<script src="api.js"></script>
-<script src="app.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script type="module" src="js/main.js"></script>
 </body>
 </html>

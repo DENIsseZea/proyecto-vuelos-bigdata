@@ -96,7 +96,7 @@ def main(a):
                         continue
                     col.insert_one(doc)
                     lat.append(doc["latencia_ms"])
-                    print(f"  {doc['route']:<8} {doc['flight_date']} {doc['crs_dep_time']:04d}  "
+                    print(f"  {doc['route']:<8} {doc['flight_date']:%Y-%m-%d} {doc['crs_dep_time']:04d}  "
                           f"prob {doc['prob_retraso']:.2f} ({doc['nivel_riesgo']})  latencia {doc['latencia_ms']} ms", flush=True)
                     if a.max and len(lat) >= a.max:
                         break

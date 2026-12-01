@@ -41,4 +41,4 @@ command -v aws >/dev/null && echo "      AWS CLI ........... OK (solo hace falta
                           || echo "      AWS CLI ........... no instalada (solo hace falta para Kinesis)"
 
 echo
-[ "$falta" = 0 ] && echo "Todo listo. Siguiente: ./scripts/iniciar.sh api" || echo "Entorno instalado, pero completa lo que dice FALTA."
+[ "$falta" = 0 ] && echo "Todo listo. Siguiente: ./scripts/iniciar.sh" || echo "Entorno instalado, pero completa lo que dice FALTA."

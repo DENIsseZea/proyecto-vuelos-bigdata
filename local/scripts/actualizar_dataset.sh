@@ -1,6 +1,6 @@
 #!/bin/bash
 # actualizar_dataset.sh - Reemplaza el CSV de vuelos en raw/, archivando el anterior, y vuelve a correr todo.
-# Uso: ./scripts/actualizar_dataset.sh /ruta/NUEVO.csv ETIQUETA_DEL_DATASET_ACTUAL   (ej. 2019)
+# Uso: ./local/scripts/actualizar_dataset.sh /ruta/NUEVO.csv ETIQUETA_DEL_DATASET_ACTUAL   (ej. 2019)
 set -eu
 NUEVO="$(realpath "$1")"; ETQ="$2"     # ruta absoluta ANTES de cambiar de carpeta
 source "$(dirname "$0")/entorno.sh"
@@ -33,7 +33,7 @@ for f in $ACTUALES; do hdfs dfs -rm $f; done
 hdfs dfs -put "$NUEVO" $H/raw/flights/
 
 echo "[4/4] Pipeline completo"
-./scripts/ejecutar_pipeline.sh --reconvert
+./local/scripts/ejecutar_pipeline.sh --reconvert
 
 echo "$(date '+%F %T') | retirado: $ETQ -> $ARC | nuevo: $(basename $NUEVO) | $(( $(date +%s) - t0 )) s" \
   | tee -a "$LOGS/actualizaciones.log"
