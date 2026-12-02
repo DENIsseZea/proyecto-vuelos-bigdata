@@ -1,12 +1,7 @@
 """
-app.py - API de prediccion (FastAPI). Carga el modelo LightGBM una sola vez y predice vuelos nuevos.
-
-Uso (desde la RAIZ del repo):
-  uvicorn api.app:app --port 8000
-Documentacion interactiva: http://localhost:8000/docs
-
-Necesita la carpeta compartir/ en la raiz (o la ruta en la variable CARPETA_MODELO):
-  compartir/modelo/modelo.txt, categorias.json, metricas.json  y  compartir/airports.dat
+app.py - API de prediccion (FastAPI). carga el modelo una vez y predice vuelos nuevos.
+uso (desde la raiz): uvicorn api.app:app --port 8000   docs: http://localhost:8000/docs
+necesita compartir/ (o CARPETA_MODELO) con el modelo y airports.dat
 """
 import json
 import math
@@ -21,7 +16,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-# misma funcion preparar() que uso el entrenamiento: asi no hay diferencias entre entrenar y predecir
+# la misma preparar() del entrenamiento
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.join(RAIZ, "lib"))
 from caracteristicas import preparar  # noqa: E402
@@ -29,14 +24,14 @@ from caracteristicas import preparar  # noqa: E402
 CARPETA = os.environ.get("CARPETA_MODELO", os.path.join(RAIZ, "compartir"))
 NAN = float("nan")
 
-# ---------------------------------------------------------------- carga (una sola vez al arrancar)
+# carga (una sola vez al arrancar)
 MODELO = lgb.Booster(model_file=f"{CARPETA}/modelo/modelo.txt")
 with open(f"{CARPETA}/modelo/categorias.json") as f:
     CATEGORIAS = json.load(f)
 with open(f"{CARPETA}/modelo/metricas.json") as f:
     METRICAS = json.load(f)
 UMBRAL = METRICAS["umbral"]
-CONOCIDAS = {k: set(v) for k, v in CATEGORIAS.items()}   # para avisar de codigos nuevos
+CONOCIDAS = {k: set(v) for k, v in CATEGORIAS.items()}
 
 # coordenadas por IATA (airports.dat de OpenFlights no tiene encabezado; \N = vacio)
 _cols = ["id", "name", "city", "country", "iata", "icao", "lat", "lon", "alt", "tz", "dst", "tz_olson", "tipo", "fuente"]
@@ -45,7 +40,7 @@ _ap = pd.read_csv(f"{CARPETA}/airports.dat", header=None, names=_cols, na_values
 AEROPUERTOS = {r.iata: (float(r.lat), float(r.lon)) for r in _ap.itertuples()}
 
 
-# ---------------------------------------------------------------- formato de entrada y salida
+# formato de entrada y salida
 class Clima(BaseModel):
     prcp_mm: Optional[float] = None
     snow_mm: Optional[float] = None
@@ -63,7 +58,7 @@ class Vuelo(BaseModel):
     crs_dep_time: int = Field(ge=0, le=2359, description="hora local programada, formato HHMM (1800 = 6:00 pm)")
     crs_elapsed_min: Optional[float] = None   # si falta, se estima con la distancia
     distance_km: Optional[float] = None       # si falta, se calcula con las coordenadas
-    flight_number: Optional[int] = None       # solo informativo, el modelo no lo usa
+    flight_number: Optional[int] = None
     clima: Optional[Clima] = None             # si falta, el clima queda vacio (el modelo lo tolera)
 
 
@@ -74,7 +69,7 @@ class Respuesta(BaseModel):
     aviso: Optional[str] = None
 
 
-# ---------------------------------------------------------------- utilidades
+# utilidades
 def haversine_km(lat1, lon1, lat2, lon2):
     """Distancia en km sobre la esfera terrestre entre dos coordenadas."""
     p1, p2 = math.radians(lat1), math.radians(lat2)
@@ -136,9 +131,9 @@ def armar_fila(v: Vuelo):
     return fila, avisos
 
 
-# ---------------------------------------------------------------- endpoints
+# endpoints
 app = FastAPI(title="API de prediccion de retrasos", version="1.0")
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])  # el dashboard corre en otro puerto
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 
 @app.get("/salud")

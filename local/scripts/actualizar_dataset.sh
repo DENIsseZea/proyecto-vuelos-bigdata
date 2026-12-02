@@ -1,8 +1,7 @@
 #!/bin/bash
-# actualizar_dataset.sh - Reemplaza el CSV de vuelos en raw/, archivando el anterior, y vuelve a correr todo.
-# Uso: ./local/scripts/actualizar_dataset.sh /ruta/NUEVO.csv ETIQUETA_DEL_DATASET_ACTUAL   (ej. 2019)
+# actualizar_dataset.sh. Reemplaza el CSV de vuelos en raw/, archivando el anterior, y vuelve a correr todo
 set -eu
-NUEVO="$(realpath "$1")"; ETQ="$2"     # ruta absoluta ANTES de cambiar de carpeta
+NUEVO="$(realpath "$1")"; ETQ="$2"     
 source "$(dirname "$0")/entorno.sh"
 cd "$PROYECTO"
 H=$DATALAKE
@@ -22,7 +21,7 @@ hdfs dfs -mkdir -p $ARC
 for f in $ACTUALES; do
   b=$(basename $f)
   hdfs dfs -cat $f | gzip -1 | hdfs dfs -put - $ARC/$b.gz
-  hdfs dfs -cat $ARC/$b.gz | gzip -t          # si el .gz esta danado, el script se detiene aqui
+  hdfs dfs -cat $ARC/$b.gz | gzip -t          
   echo "   $b respaldado y verificado"
 done
 hdfs dfs -mv $H/clean_enriched $ARC/clean_enriched || true

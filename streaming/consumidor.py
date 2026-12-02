@@ -1,17 +1,5 @@
-"""
-consumidor.py - Lee vuelos del stream de Kinesis, le pide la prediccion a la API y guarda en MongoDB (tiempo_real).
+# consumidor.py - lee vuelos de Kinesis, pide la prediccion a la API y guarda en MongoDB (tiempo_real)
 
-Uso (desde la raiz del repo; la API debe estar corriendo en el puerto 8000):
-  python streaming/consumidor.py
-Opciones:
-  --max N          se detiene despues de N vuelos (si no, Ctrl+C)
-  --limpiar        borra tiempo_real antes de empezar (util antes de la demo)
-  --desde-inicio   lee todo lo que haya en el stream (por defecto solo lo nuevo)
-  --api URL        direccion de la API (http://localhost:8000 por defecto)
-  --stream NOMBRE  nombre del stream (vuelos-stream por defecto)
-Necesita MONGO_URI (y MONGO_DB) en el archivo .env de la raiz.
-La latencia es de punta a punta: desde que el productor manda el vuelo hasta que queda guardado en Mongo.
-"""
 import argparse
 import json
 import os

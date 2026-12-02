@@ -1,8 +1,7 @@
 """
-04_modelo.py - Entrena LightGBM para predecir si un vuelo llega con 15 min o mas de retraso.
-Entrena con ene-sep, valida con oct y prueba con nov-dic.
+04_modelo.py - entrena LightGBM (ene-sep), ajusta con oct y prueba con nov-dic.
 
-Uso: spark-submit jobs/04_modelo.py --base $DATALAKE
+se usa en spark-submit jobs/04_modelo.py --base $DATALAKE
 """
 import argparse
 import json
@@ -63,7 +62,7 @@ def main(base, tmp):
     X_test, y_test = preparar(test, cats), test[OBJETIVO].values
 
     banner(3, "Entrenamiento")
-    peso = (1 - y_train.mean()) / y_train.mean()   # hay menos retrasos, les damos mas peso
+    peso = (1 - y_train.mean()) / y_train.mean()   # hay menos retrasos, mas peso
     params = {
         "objective": "binary", "metric": "auc",
         "learning_rate": 0.1, "num_leaves": 127, "min_data_in_leaf": 200,
@@ -98,7 +97,7 @@ def main(base, tmp):
         "f1": f1_score(y_test, pred),
         "auc": roc_auc_score(y_test, p_test),
     }
-    base_exactitud = 1 - y_test.mean()   # si siempre dijeramos "a tiempo"
+    base_exactitud = 1 - y_test.mean()   # decir siempre "a tiempo"
     for k, v in metricas.items():
         log(f"  {k:<10} {v:.4f}")
     log(f"  linea base (siempre 'a tiempo'): exactitud {base_exactitud:.4f}, recall 0, f1 0, auc 0.5")

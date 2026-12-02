@@ -1,6 +1,5 @@
 #!/bin/bash
-# vigilar_inbox.sh - Vigila local/inbox/ y, cuando llega un CSV nuevo, llama a actualizar_dataset.sh.
-# Uso: ./local/scripts/vigilar_inbox.sh      (Ctrl+C para detener)
+# vigilar_inbox.sh - Vigila local/inbox/ y, cuando llega un CSV nuevo, llama a actualizar_dataset.sh
 source "$(dirname "$0")/entorno.sh"
 cd "$PROYECTO"
 mkdir -p local/inbox/procesados local/inbox/fallidos

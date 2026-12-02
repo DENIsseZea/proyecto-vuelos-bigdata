@@ -1,5 +1,4 @@
-# caracteristicas.py - columnas que usa el modelo.
-# Se usa al entrenar (04_modelo.py) y despues para predecir vuelos nuevos.
+# caracteristicas.py - columnas del modelo (se usa al entrenar y al predecir)
 import pandas as pd
 
 # solo datos que se saben antes de que salga el vuelo

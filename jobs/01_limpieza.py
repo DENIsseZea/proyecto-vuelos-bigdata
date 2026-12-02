@@ -1,21 +1,15 @@
 """
-01_limpieza.py (antes limpieza_didactica.py) - Limpieza paso a paso del CSV de vuelos (BTS 2019) con Spark.
+01_limpieza.py - limpieza del csv de vuelos (BTS 2019) con spark.
+al final revisa que crudas = duplicadas + cuarentena + limpias.
 
-Cada paso imprime: que se hace, por que, y cuantas filas se afectan.
-Al final concilia: crudas = duplicadas + cuarentena + limpias (debe cuadrar al 100%).
-
-Uso:
-  (desde la raiz del proyecto)
-  spark-submit jobs/01_limpieza.py --base $DATALAKE 2>logs/spark.log | tee logs/limpieza.txt
-Opciones:
-  --reconvert   rehace la conversion CSV -> Parquet aunque ya exista
+se usa en spark-submit jobs/01_limpieza.py --base $DATALAKE [--reconvert]
 """
 import argparse
 import time
 from functools import reduce
 from pyspark.sql import SparkSession, functions as F
 
-# Columnas que usamos (original -> canonico). El resto se descarta de forma temprana.
+# columnas que usamos (original -> nombre nuestro)
 COLS = {
     "FlightDate": "flight_date", "Year": "year", "Quarter": "quarter", "Month": "month",
     "DayofMonth": "day_of_month", "DayOfWeek": "day_of_week",
@@ -67,10 +61,8 @@ def main(base, reconvert):
     clean_path = f"{base}/clean/flights"
     quar_path = f"{base}/quarantine/flights"
 
-    # ------------------------------------------------------------------ 0
+    # paso 0
     banner(0, "CSV -> Parquet (zona staging)")
-    log("Por que: el CSV es texto, pesado y obliga a leer TODAS las columnas. Parquet es\n"
-        "columnar y comprimido: las siguientes lecturas son mucho mas rapidas.")
     if reconvert or not existe(spark, stage):
         t = time.time()
         raw = spark.read.option("header", True).option("inferSchema", True).csv(raw_csv)
@@ -84,9 +76,8 @@ def main(base, reconvert):
     log(f"Filas crudas: {total:,}  (referencia: lineas del CSV - 1 encabezado)")
     anotar(0, "Filas crudas", total)
 
-    # ------------------------------------------------------------------ 1
+    # paso 1
     banner(1, "Perfil de nulos y estados (una sola pasada)")
-    log("Por que: antes de borrar nada hay que entender POR QUE faltan los datos.")
     exprs = [F.sum(F.col(c).isNull().cast("int")).alias(c) for c in df.columns]
     exprs += [F.sum(F.col("cancelled").cast("int")).alias("_cancelados"),
               F.sum(F.col("diverted").cast("int")).alias("_desviados")]
@@ -97,12 +88,11 @@ def main(base, reconvert):
     for c, v in perfil.items():
         if v:
             log(f"  {c:<22} {v:>10,}  ({v / total:.2%})")
-    log("Lectura: los nulos en dep/arr_delay_min suelen coincidir con cancelados/desviados.\n"
-        "No son 'basura': son vuelos que no tienen retraso medible. Se MARCAN, no se borran.")
+    log("Los nulos de retraso coinciden con cancelados y desviados: se marcan, no se borran.")
     anotar(1, "Cancelados", n_can)
     anotar(1, "Desviados", n_div)
 
-    # ------------------------------------------------------------------ 2
+    # paso 2
     banner(2, "Duplicados")
     KEY = ["flight_date", "airline_code", "flight_number", "origin_code", "dest_code", "crs_dep_time"]
     log(f"Llave de unicidad de un vuelo: {KEY}")
@@ -111,14 +101,12 @@ def main(base, reconvert):
     n_dups = total - n_dedup
     log(f"Filas duplicadas eliminadas: {n_dups:,}")
     if n_dups:
-        log("Ejemplos de llaves repetidas (revisa que no sean vuelos legitimos distintos):")
+        log("Ejemplos de llaves repetidas:")
         df.groupBy(KEY).count().filter("count > 1").show(5, truncate=False)
     anotar(2, "Duplicados eliminados", n_dups)
 
-    # ------------------------------------------------------------------ 3
+    # paso 3
     banner(3, "Validacion y cuarentena")
-    log("Por que: los registros imposibles no se borran en silencio; se apartan con su MOTIVO\n"
-        "para poder auditarlos.")
     motivo = (
         F.when(F.col("flight_date").isNull(), "sin_fecha")
         .when(F.col("origin_code").isNull() | F.col("dest_code").isNull(), "sin_origen_o_destino")
@@ -131,7 +119,7 @@ def main(base, reconvert):
         .when(~F.col("cancelled") & ~F.col("diverted") & F.col("arr_delay_min").isNull(),
               "operado_sin_retraso_llegada")
     )
-    # Se materializa una vez a disco para no repetir el shuffle de duplicados.
+    # se guarda una vez para no repetir el shuffle
     dedup.withColumn("motivo_cuarentena", motivo).write.mode("overwrite").parquet(flagged_path)
     fl = spark.read.parquet(flagged_path)
     q = fl.filter("motivo_cuarentena IS NOT NULL")
@@ -144,11 +132,9 @@ def main(base, reconvert):
         anotar(3, f"Cuarentena: {r['motivo_cuarentena']}", r["count"])
     good = fl.filter("motivo_cuarentena IS NULL").drop("motivo_cuarentena")
 
-    # ------------------------------------------------------------------ 4
+    # paso 4
     banner(4, "Variable objetivo y caracteristicas derivadas")
-    log("Objetivo: is_delayed_15 = 1 si el vuelo llego con >= 15 min de retraso, 0 si no.\n"
-        "Cancelados y desviados NO tienen retraso de llegada comparable: objetivo = NULL\n"
-        "(se conservan para analisis, pero no se usan para entrenar).")
+    log("is_delayed_15 = 1 si llego con 15 min o mas de retraso (nulo en cancelados y desviados)")
     feat = (good
             .withColumn("distance_km", F.round(F.col("distance_mi") * 1.609344, 1))
             .withColumn("dep_hour", (F.floor(F.col("crs_dep_time") / 100) % 24).cast("int"))
@@ -160,7 +146,7 @@ def main(base, reconvert):
             .drop("distance_mi"))
     log("Derivadas: distance_km (millas -> km), dep_hour, route, is_weekend, is_delayed_15")
 
-    # ------------------------------------------------------------------ 5
+    # paso 5
     banner(5, "Consistencia de la etiqueta y atipicos")
     st = feat.agg(
         F.count("*").alias("n"),
@@ -176,11 +162,10 @@ def main(base, reconvert):
     qs = feat.filter("is_delayed_15 IS NOT NULL").approxQuantile(
         "arr_delay_min", [0.5, 0.9, 0.99, 0.999], 0.0001)
     log(f"Cuantiles del retraso (min) p50={qs[0]}  p90={qs[1]}  p99={qs[2]}  p99.9={qs[3]}")
-    log("Decision: los retrasos extremos son REALES (tormentas, fallas), no errores. Se conservan;\n"
-        "al modelar conviene un algoritmo robusto (arboles) o limitar valores solo en graficas.")
+    log("Los retrasos extremos se conservan (son reales).")
     anotar(5, "Retrasos > 24 h (conservados)", st["mayor_24h"] or 0)
 
-    # ------------------------------------------------------------------ 6
+    # paso 6
     banner(6, "Escritura de la zona limpia (Parquet particionado por mes)")
     feat.drop("arr_del15_original").write.mode("overwrite").partitionBy("month").parquet(clean_path)
     clean = spark.read.parquet(clean_path)
@@ -188,18 +173,14 @@ def main(base, reconvert):
     log(f"Filas limpias: {n_clean:,}")
     anotar(6, "Filas limpias", n_clean)
 
-    banner("6b", "Conciliacion (nada se pierde sin explicacion)")
+    banner("6b", "Conciliacion")
     suma = n_dups + n_q + n_clean
     log(f"crudas {total:,} = duplicadas {n_dups:,} + cuarentena {n_q:,} + limpias {n_clean:,}  ->  {suma:,}")
-    log("RESULTADO: " + ("CUADRA, sin perdida injustificada" if suma == total else f"NO CUADRA (dif {total - suma:,})"))
+    log("Resultado: " + ("cuadra" if suma == total else f"no cuadra (dif {total - suma:,})"))
 
-    log("\nAVISO DE FUGA DE INFORMACION (data leakage):\n"
-        "  Para PREDECIR antes de la salida solo se pueden usar variables conocidas antes del vuelo\n"
-        "  (fecha, hora programada, aerolinea, ruta, distancia, clima...).\n"
-        "  dep_delay_min y arr_delay_min son resultados DEL vuelo: se guardan para analisis,\n"
-        "  pero NO deben entrar como features del modelo.")
+    log("\nNota: dep_delay_min y arr_delay_min no entran al modelo (se conocen despues del vuelo).")
 
-    # ------------------------------------------------------------------ 7
+    # paso 7
     banner(7, "Exploracion para la presentacion")
     mod = clean.filter("is_delayed_15 IS NOT NULL")
     tasa = mod.agg(F.round(F.avg("is_delayed_15") * 100, 2)).first()[0]
@@ -220,9 +201,8 @@ def main(base, reconvert):
                                    F.round(F.avg("is_delayed_15") * 100, 2).alias("pct_retraso")
                                    ).filter("vuelos >= 20000").orderBy(F.desc("pct_retraso")).show(10)
 
-    # ------------------------------------------------------------------ resumen
-    # Se construye con literales de Spark (sin pickle de Python): createDataFrame(lista_local)
-    # falla con RecursionError en Python 3.14 + este PySpark.
+    # paso resumen
+    # con createDataFrame falla en python 3.14, por eso se arma con literales
     filas_df = [
         spark.range(1).select(F.lit(str(p)).alias("paso"),
                               F.lit(d).alias("descripcion"),

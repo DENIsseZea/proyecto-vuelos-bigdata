@@ -1,7 +1,6 @@
-"""03_agregados.py - Resumenes pequenos para la demo web (mapa y graficas).
-
-Entrada: {base}/clean_enriched/flights   Salida: {base}/reports/agregados/<tabla>  (JSON, 1 archivo c/u)
-Uso: spark-submit jobs/03_agregados.py --base $DATALAKE 2>logs/spark.log | tee logs/agregados.txt
+"""
+03_agregados.py - resumenes para el dashboard (mapa y graficas).
+se usa enspark-submit jobs/03_agregados.py --base $DATALAKE
 """
 import argparse
 from pyspark.sql import SparkSession, functions as F

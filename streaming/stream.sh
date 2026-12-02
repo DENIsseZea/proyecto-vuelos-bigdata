@@ -1,10 +1,7 @@
 #!/bin/bash
-# stream.sh - Crea, consulta o borra el Kinesis Data Stream de la demo.
-#   ./streaming/stream.sh crear
-#   ./streaming/stream.sh estado
-#   ./streaming/stream.sh borrar      <- SIEMPRE al terminar: el shard cobra por hora encendido
+
 set -eu
-source "$(dirname "$0")/../aws/config.sh"     # trae la region (us-east-1)
+source "$(dirname "$0")/../aws/config.sh"     #us-east-1)
 STREAM="${STREAM:-vuelos-stream}"
 
 case "${1:-}" in

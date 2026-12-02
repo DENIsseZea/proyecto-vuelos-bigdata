@@ -1,12 +1,6 @@
 #!/bin/bash
 # ejecutar_pipeline.sh - Corre las 3 fases del pipeline y baja los agregados a la pagina web.
-#
-#   01_limpieza       raw/flights          -> staging/, quarantine/, clean/flights
-#   02_enriquecimiento clean/flights       -> clean_enriched/flights   (aeropuertos, UTC, clima)
-#   03_agregados      clean_enriched       -> reports/agregados/*      -> local/datos_dashboard/*.jsonl
-#
-# Uso:  ./local/scripts/ejecutar_pipeline.sh [--reconvert]
-#   --reconvert  rehace la conversion CSV -> Parquet de staging (necesario si cambio el CSV crudo)
+
 set -eu
 source "$(dirname "$0")/entorno.sh"
 cd "$PROYECTO"

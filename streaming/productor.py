@@ -1,16 +1,5 @@
-"""
-productor.py - Simula vuelos en vivo: manda vuelos de diciembre al stream de Kinesis, uno por uno.
+# productor.py manda vuelos de diciembre a Kinesis, uno por uno, como si fueran en vivo
 
-Uso (desde la raiz del repo, con credenciales de AWS activas y el stream creado):
-  python streaming/productor.py --n 50 --pausa 1
-Opciones:
-  --n      cuantos vuelos mandar (50 por defecto)
-  --pausa  segundos entre vuelo y vuelo (1 por defecto)
-  --fecha  AAAA-MM-DD  para mandar solo vuelos de ese dia (opcional)
-  --stream nombre del stream (vuelos-stream por defecto)
-Cada evento es el mismo JSON que recibe la API, mas 'enviado_en' (ms) para medir la latencia
-y 'is_delayed_15' (lo que paso en realidad; solo existe porque es una simulacion).
-"""
 import argparse
 import glob
 import json

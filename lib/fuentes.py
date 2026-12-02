@@ -1,20 +1,6 @@
-"""
-fuentes.py - Lee y estandariza UNA fuente de datos a partir de su archivo YAML.
 
-Agregar una fuente nueva = escribir un YAML (ruta, formato, columnas, tipos, unidades, rangos),
-sin tocar el codigo del pipeline. Todo se hace con funciones de Spark (JVM), sin UDFs de Python.
+#fuentes.py - lee una fuente de datos segun su archivo YAML (columnas, tipos, unidades y rangos)
 
-Opciones de cada columna en el YAML:
-  nombre_original: nombre_canonico                      (solo renombrar)
-  nombre_original: {a: nombre, tipo: texto|entero|decimal|fecha,
-                    formatos: [{patron: regex, formato: fmt}],   (solo tipo fecha)
-                    sumar: x, multiplicar: y,            valor_nuevo = (valor + x) * y   (conversion de unidades)
-                    decimales: n, rango: [min, max],     fuera de rango -> null (se cuenta y se informa)
-                    relleno_nulos: v}                    nulos -> v
-Opciones de la fuente: ruta, formato (csv|parquet), encabezado, columnas_origen (si no hay encabezado),
-  valor_nulo, filtros {columna_origen: valor}, exigir_no_nulos [canonicas], llave_unica [canonicas],
-  deduplicar (true/false).
-"""
 import yaml
 from pyspark.sql import functions as F
 

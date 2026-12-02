@@ -1,4 +1,4 @@
-// Backend Express: consulta MongoDB Atlas y entrega datos al dashboard
+// backend: consulta mongodb y sirve el dashboard
 const path = require("path");
 require("dotenv").config({ path: path.join(__dirname, "..", ".env"), quiet: true });
 const express = require("express");
@@ -10,10 +10,9 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-// el dashboard (carpeta web/) se sirve desde este mismo servidor: http://localhost:3000
+// el dashboard (web/) se abre en http://localhost:3000
 app.use(express.static(path.join(__dirname, "..", "web")));
 
-// direccion de la API de prediccion (FastAPI)
 const API_URL = process.env.API_URL || "http://localhost:8000";
 const AIRLABS_URL = "https://airlabs.co/api/v9/flights";
 const AIRLABS_FIELDS = [
@@ -25,7 +24,7 @@ const AIRLABS_FIELDS = [
 const cliente = new MongoClient(process.env.MONGO_URI);
 let db;
 
-// Ejecuta la consulta, mide el tiempo y responde { ms, datos }
+// corre la consulta y responde { ms, datos }
 async function responder(res, consulta) {
   const inicio = Date.now();
   try {
@@ -37,14 +36,14 @@ async function responder(res, consulta) {
   }
 }
 
-// Lee "limite" de la URL con valor por defecto y un máximo
+// limite de la url (maximo 1000)
 function leerLimite(valor, porDefecto) {
   const n = parseInt(valor);
   if (isNaN(n) || n <= 0) return porDefecto;
   return Math.min(n, 1000);
 }
 
-// Etapas comunes: agrupar por un campo y calcular vuelos, prob promedio y % riesgo alto
+// vuelos, prob promedio y % de riesgo alto por campo
 function agruparPor(campo) {
   return [
     { $group: {
@@ -63,12 +62,11 @@ function agruparPor(campo) {
   ];
 }
 
-// 1) Documento del modelo
 app.get("/api/modelo", (req, res) => {
   responder(res, () => db.collection("modelo").findOne({}, { projection: { _id: 0 } }));
 });
 
-// 2) Resumen por aerolínea (se agrega el nombre desde agregados)
+// por aerolinea, con el nombre desde agregados
 app.get("/api/aerolineas", (req, res) => {
   responder(res, async () => {
     const filas = await db.collection("predicciones")
@@ -80,7 +78,7 @@ app.get("/api/aerolineas", (req, res) => {
   });
 });
 
-// 3) Resumen por aeropuerto de origen, con lat y lon desde agregados
+// por aeropuerto de origen, con coordenadas desde agregados
 app.get("/api/aeropuertos", (req, res) => {
   responder(res, async () => {
     const filas = await db.collection("predicciones")
@@ -96,7 +94,7 @@ app.get("/api/aeropuertos", (req, res) => {
   });
 });
 
-// 4) Rutas con mayor prob promedio (mínimo 100 vuelos)
+// rutas con mas riesgo (minimo 100 vuelos)
 app.get("/api/rutas", (req, res) => {
   const limite = leerLimite(req.query.limite, 20);
   responder(res, async () => {
@@ -106,7 +104,6 @@ app.get("/api/rutas", (req, res) => {
       { $sort: { prob_promedio: -1 } },
       { $limit: limite }
     ]).toArray();
-    // coordenadas de origen y destino desde agregados (tipo aeropuertos)
     const aeros = await db.collection("agregados").find({ tipo: "aeropuertos" }).toArray();
     const mapa = {};
     aeros.forEach(a => mapa[a.origin_code] = a);
@@ -116,10 +113,10 @@ app.get("/api/rutas", (req, res) => {
       const d = mapa[destino] || {};
       return { ...f, origin_code: origen, dest_code: destino,
                olat: o.lat ?? null, olon: o.lon ?? null, dlat: d.lat ?? null, dlon: d.lon ?? null };
-    });  });
+    });
+  });
 });
 
-// 5) Prob promedio y vuelos por día
 app.get("/api/riesgo-por-dia", (req, res) => {
   responder(res, () => db.collection("predicciones").aggregate([
     { $group: {
@@ -139,7 +136,6 @@ app.get("/api/riesgo-por-dia", (req, res) => {
   ]).toArray());
 });
 
-// 6) Predicciones con filtros opcionales
 app.get("/api/predicciones", (req, res) => {
   const { aerolinea, origen, destino, fecha, riesgo } = req.query;
   const limite = leerLimite(req.query.limite, 100);
@@ -149,7 +145,7 @@ app.get("/api/predicciones", (req, res) => {
   if (destino) filtro.dest_code = destino.toUpperCase();
   if (riesgo) filtro.nivel_riesgo = riesgo.toLowerCase();
   if (fecha) {
-    // flight_date es tipo fecha: buscamos todo ese día
+    // flight_date es fecha: se busca todo el dia
     const dia = new Date(fecha + "T00:00:00Z");
     if (isNaN(dia)) return res.status(400).json({ ms: 0, error: "fecha inválida, usa AAAA-MM-DD" });
     const siguiente = new Date(dia.getTime() + 24 * 60 * 60 * 1000);
@@ -162,7 +158,6 @@ app.get("/api/predicciones", (req, res) => {
     .toArray());
 });
 
-// 7) Últimos eventos de tiempo real
 app.get("/api/tiempo-real", (req, res) => {
   const limite = leerLimite(req.query.limite, 50);
   responder(res, () => db.collection("tiempo_real")
@@ -172,7 +167,7 @@ app.get("/api/tiempo-real", (req, res) => {
     .toArray());
 });
 
-// 8) Resumenes de 2019 (coleccion agregados) para el mapa y las graficas
+// resumenes de 2019 para el mapa y las graficas
 const TIPOS = ["aeropuertos", "rutas", "aerolineas", "por_hora", "por_mes", "por_dia", "por_clima", "por_anio"];
 app.get("/api/agregados", (req, res) => {
   const tipo = req.query.tipo;
@@ -182,7 +177,7 @@ app.get("/api/agregados", (req, res) => {
     .toArray());
 });
 
-// Vuelos activos de AirLabs; la clave solo se usa en el servidor.
+// vuelos activos de airlabs (la clave no sale del servidor)
 app.get("/api/vuelos-activos", async (req, res) => {
   const inicio = Date.now();
   const apiKey = process.env.AIRLABS_API_KEY;
@@ -248,7 +243,7 @@ app.get("/api/vuelos-activos", async (req, res) => {
   });
 });
 
-// 9) Puente a la API de prediccion: asi el dashboard solo habla con este servidor
+// puente a la API de prediccion
 app.post("/api/predecir", async (req, res) => {
   const inicio = Date.now();
   try {
@@ -265,13 +260,13 @@ app.post("/api/predecir", async (req, res) => {
   }
 });
 
-// 10) Mapa de calor: % de retraso real y riesgo promedio por hora de salida y dia de la semana (nov-dic)
+// mapa de calor: retraso por hora y dia de la semana (nov-dic)
 app.get("/api/hora-dia", (req, res) => {
   responder(res, () => db.collection("predicciones").aggregate([
     { $group: {
         _id: {
           hora: { $mod: [{ $floor: { $divide: ["$crs_dep_time", 100] } }, 24] },
-          dia: { $isoDayOfWeek: "$flight_date" }          // 1 = lunes ... 7 = domingo
+          dia: { $isoDayOfWeek: "$flight_date" } // 1 = lunes ... 7 = domingo
         },
         vuelos: { $sum: 1 },
         retraso: { $avg: "$is_delayed_15" },
@@ -285,7 +280,6 @@ app.get("/api/hora-dia", (req, res) => {
   ]).toArray());
 });
 
-// Conectar a Mongo y luego levantar el servidor
 async function iniciar() {
   await cliente.connect();
   db = cliente.db(process.env.MONGO_DB);

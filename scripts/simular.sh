@@ -1,10 +1,5 @@
 #!/bin/bash
-# simular.sh - Simulacion completa de vuelos en tiempo real con un solo comando.
-#   ./scripts/simular.sh [N]      manda N vuelos (30 por defecto)
-#
-# Crea el stream de Kinesis, arranca el consumidor, manda los vuelos, espera a que se procesen
-# y BORRA el stream al terminar (aunque algo falle o se presione Ctrl+C).
-# Requisitos: el sistema corriendo (./scripts/iniciar.sh) y credenciales de AWS Academy activas.
+# simular.sh - simulacion en tiempo real: ./scripts/simular.sh (n)
 set -eu
 cd "$(dirname "$0")/.."
 N="${1:-30}"

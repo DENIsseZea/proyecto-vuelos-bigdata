@@ -1,9 +1,9 @@
 #!/bin/bash
-# Corre en cada nodo de EMR al arrancar: copia el codigo e instala librerias.
+# corre en cada nodo de EMR al arrancar
 set -e
 aws s3 cp --recursive "$1" /home/hadoop/proyecto
 
-# pyyaml para Spark (lo usa 02_enriquecimiento)
+# PyYaml para Spark (lo usa 02_enriquecimiento)
 for py in /usr/bin/python3 /usr/bin/python3.[0-9]*; do
   [ -x "$py" ] || continue
   case "$py" in *-config) continue ;; esac

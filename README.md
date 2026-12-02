@@ -51,7 +51,6 @@ web/         Dashboard
   └── js/  api.js (llamadas al backend) · graficas.js (gráficas y formatos) · main.js (arranque)
       └── vistas/  resumen · mapa · modelo · predicciones · tiempo-real · vuelos-activos · consulta
 scripts/     preparar_entorno.sh · iniciar.sh · simular.sh
-docs/        Guía de ejecución
 local/       Versión anterior con Hadoop local (respaldo)
 ```
 
@@ -65,7 +64,6 @@ No se suben a Git: `.env`, `compartir/`, `venv/`, `node_modules/`, datos y logs.
 ./scripts/simular.sh 30         # (otra terminal, con AWS) 30 vuelos en tiempo real
 ```
 
-La guía completa está en [`docs/COMO_EJECUTAR.md`](docs/COMO_EJECUTAR.md).
 
 ## Pipeline en AWS
 
@@ -100,7 +98,7 @@ Todas las respuestas tienen la forma `{ "ms": ..., "datos": ... }`.
 | `GET /api/predicciones?aerolinea=&origen=&destino=&fecha=&riesgo=&limite=` | Vuelos filtrados |
 | `GET /api/tiempo-real?limite=50` | Últimos vuelos de Kinesis |
 | `GET /api/vuelos-activos?flight_iata=&airline_iata=&dep_iata=&arr_iata=` | Vuelos globales en vivo de AirLabs; la clave se lee desde `AIRLABS_API_KEY` en `.env` |
-| `GET /api/aerolineas`, `/api/aeropuertos`, `/api/rutas`, `/api/riesgo-por-dia` | Consultas de ejemplo sobre las predicciones (ver `backend/consultas.md`) |
+| `GET /api/aerolineas`, `/api/aeropuertos`, `/api/rutas`, `/api/riesgo-por-dia` | Consultas de ejemplo sobre las predicciones |
 | `POST /api/predecir` | Puente a la API de predicción |
 
 ## API de predicción (puerto 8000)

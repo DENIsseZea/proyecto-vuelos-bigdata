@@ -1,7 +1,5 @@
-# Fuente: clima DIARIO por estacion de aeropuerto (NOAA GHCN-D, via Kaggle threnjen).
-# Unidades de origen (inferidas por rango; confirmalas en GHCND_documentation.pdf):
-#   TMAX/TMIN = Fahrenheit, PRCP/SNOW/SNWD = pulgadas, AWND = mph.
-# Se convierten a unidades metricas y se invalidan (-> null) los valores fuera de rango.
+# clima diario por estacion de aeropuerto (NOAA GHCN-D, via Kaggle threnjen)
+# se pasa a unidades metricas y los valores fuera de rango quedan en null
 nombre: clima_ghcnd_diario
 ruta: raw/weather/airport_weather_2019.csv
 formato: csv
@@ -14,27 +12,29 @@ columnas:
   DATE:
     a: weather_date
     tipo: fecha
-    formatos:                       # el archivo mezcla dos formatos de fecha
+    formatos: # el archivo mezcla dos formatos de fecha
       - {patron: '^\d{4}-\d{2}-\d{2}$', formato: 'yyyy-MM-dd'}
       - {patron: '^\d{1,2}/\d{1,2}/\d{4}$', formato: 'M/d/yyyy'}
   AWND: {a: awnd_kmh, tipo: decimal, multiplicar: 1.609344, decimales: 1, rango: [0, 200]}
-  PRCP: {a: prcp_mm,  tipo: decimal, multiplicar: 25.4,     decimales: 1, rango: [0, 1000]}
-  SNOW: {a: snow_mm,  tipo: decimal, multiplicar: 25.4,     decimales: 1, rango: [0, 3000], relleno_nulos: 0}
-  SNWD: {a: snwd_mm,  tipo: decimal, multiplicar: 25.4,     decimales: 1, rango: [0, 5000], relleno_nulos: 0}
-  TMAX: {a: tmax_c,   tipo: decimal, sumar: -32, multiplicar: 0.5555555556, decimales: 1, rango: [-60, 55]}
-  TMIN: {a: tmin_c,   tipo: decimal, sumar: -32, multiplicar: 0.5555555556, decimales: 1, rango: [-70, 50]}
+  PRCP: {a: prcp_mm, tipo: decimal, multiplicar: 25.4, decimales: 1, rango: [0, 1000]}
+  SNOW: {a: snow_mm, tipo: decimal, multiplicar: 25.4, decimales: 1, rango: [0, 3000], relleno_nulos: 0}
+  SNWD: {a: snwd_mm, tipo: decimal, multiplicar: 25.4, decimales: 1, rango: [0, 5000], relleno_nulos: 0}
+  TMAX: {a: tmax_c, tipo: decimal, sumar: -32, multiplicar: 0.5555555556, decimales: 1, rango: [-60, 55]}
+  TMIN: {a: tmin_c, tipo: decimal, sumar: -32, multiplicar: 0.5555555556, decimales: 1, rango: [-70, 50]}
 
-# Como se asigna estacion a cada vuelo (prioridad: 1 correccion por ID, 2 por IATA, 3 airports_list):
+# estacion de cada vuelo (prioridad: 1 correccion por ID, 2 por IATA, 3 airports_list)
 estaciones:
-  corregir_por_id_aeropuerto:       # IDs que airports_list.csv trae asignados al aeropuerto equivocado
-    10800: "LOS ANGELES INTERNATIONAL AIRPORT, CA US"        # Burbank (BUR)
-    12173: "HONOLULU INTERNATIONAL AIRPORT, HI US"           # Honolulu (HNL)
-    12266: "HOUSTON INTERCONTINENTAL AIRPORT, TX US"         # Houston IAH
-    13487: "MINNEAPOLIS ST. PAUL INTERNATIONAL AIRPORT, MN US"  # Minneapolis (MSP)
-    10693: "NASHVILLE INTERNATIONAL AIRPORT, TN US"          # Nashville (BNA)
-    13577: "NORTH MYRTLE BEACH, SC US"                       # Myrtle Beach (MYR)
-    13296: "MANCHESTER AIRPORT, NH US"                       # Manchester NH (MHT)
-  por_iata:                         # estaciones que existen en el clima pero no estan en airports_list.csv
+  # IDs que airports_list.csv trae con el aeropuerto equivocado
+  corregir_por_id_aeropuerto:
+    10800: "LOS ANGELES INTERNATIONAL AIRPORT, CA US" # Burbank (BUR)
+    12173: "HONOLULU INTERNATIONAL AIRPORT, HI US" # Honolulu (HNL)
+    12266: "HOUSTON INTERCONTINENTAL AIRPORT, TX US" # Houston (IAH)
+    13487: "MINNEAPOLIS ST. PAUL INTERNATIONAL AIRPORT, MN US" # Minneapolis (MSP)
+    10693: "NASHVILLE INTERNATIONAL AIRPORT, TN US" # Nashville (BNA)
+    13577: "NORTH MYRTLE BEACH, SC US" # Myrtle Beach (MYR)
+    13296: "MANCHESTER AIRPORT, NH US" # Manchester NH (MHT)
+  # estaciones que estan en el clima pero no en airports_list.csv
+  por_iata:
     ASE: "ASPEN PITKIN CO AIRPORT SARDY FIELD, CO US"
     AVL: "ASHEVILLE AIRPORT, NC US"
     BTR: "BATON ROUGE METRO AIRPORT, LA US"

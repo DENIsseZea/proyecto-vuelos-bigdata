@@ -1,5 +1,5 @@
 # Fuente: airports_list.csv (Kaggle threnjen). Une el ID de aeropuerto del DOT con el nombre de la estacion de clima.
-# OJO: este archivo tiene algunos IDs mal asignados; se corrigen en clima_ghcnd.yaml (seccion estaciones).
+# este archivo tiene algunos IDs mal asignados; se corrigen en clima_ghcnd.yaml (seccion estaciones).
 nombre: aeropuertos_dot
 ruta: raw/airports/airports_list.csv
 formato: csv

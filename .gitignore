@@ -1,44 +1,41 @@
-# Credenciales y variables de entorno (NUNCA subir a Git)
+# credenciales (no se suben)
 .env
-*.env
-aws/config.env
+.env.*
+!.env.example
 
-# Datos crudos, temporales y salidas locales
+# datos y salidas que viven en S3 o en el zip de compartir
+compartir/
+compartir_vuelos.zip
 datos_raw/
+*.parquet
+*.gz
+
+# version local (hadoop)
 local/inbox/*.csv
 local/inbox/procesados/*
 local/inbox/fallidos/*
 !local/inbox/procesados/.gitkeep
 !local/inbox/fallidos/.gitkeep
-# Logs y artefactos de Hadoop / Spark
 local/logs/*
 !local/logs/.gitkeep
 *.crc
 _SUCCESS
 metastore_db/
 derby.log
-# Python
+
+# python
 __pycache__/
 *.py[cod]
-*$py.class
-.venv/
 venv/
-env/
-# Node.js (Backend Express)
+.venv/
+
+# node
 node_modules/
 npm-debug.log*
-# Archivos del sistema / IDEs
+
+# sistema y editores
 .DS_Store
 Thumbs.db
+*:Zone.Identifier
 .vscode/
 .idea/
-# Salidas del modelo y datos descargados (viven en S3)
-*.parquet
-*.gz
-compartir/
-# Basura de Windows
-*:Zone.Identifier
-compartir_vuelos.zip
-# Seguridad y entorno local
-.env.*
-*.pyc

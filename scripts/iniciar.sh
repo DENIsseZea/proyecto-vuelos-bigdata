@@ -1,9 +1,6 @@
 #!/bin/bash
-# iniciar.sh - Arranca todo el sistema con un solo comando:
-#   API de prediccion (puerto 8000) + backend con el dashboard (puerto 3000).
-#
-#   ./scripts/iniciar.sh          abre http://localhost:3000   (Ctrl+C apaga todo)
-#   ./scripts/iniciar.sh prueba   compara la API contra las predicciones de EMR (con el sistema corriendo)
+# iniciar.sh - arranca la API (8000) y el backend con el dashboard (3000)
+
 set -eu
 cd "$(dirname "$0")/.."
 [ -d venv ] || { echo "Falta preparar Python: ./scripts/preparar_entorno.sh"; exit 1; }

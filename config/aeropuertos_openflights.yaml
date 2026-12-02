@@ -1,4 +1,4 @@
-# Fuente: OpenFlights airports.dat (sin encabezado). Aporta coordenadas y zona horaria (Olson) por codigo IATA.
+# OpenFlights airports.dat (sin encabezado). Aporta coordenadas y zona horaria (Olson) por codigo IATA.
 nombre: aeropuertos_openflights
 ruta: raw/airports/airports.dat
 formato: csv

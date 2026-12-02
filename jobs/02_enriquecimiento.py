@@ -1,22 +1,8 @@
 """
-enriquecimiento.py - Fase 2: une los vuelos limpios con aeropuertos y clima, y normaliza a UTC.
+02_enriquecimiento.py - une los vuelos limpios con aeropuertos y clima, y pasa las horas a UTC.
+entrada: {base}/clean/flights   salida: {base}/clean_enriched/flights (por mes)
 
-Entrada : {base}/clean/flights                    (salida de jobs/01_limpieza.py)
-Fuentes : config/*.yaml                           (aeropuertos OpenFlights, airports_list, clima GHCN-D)
-Salida  : {base}/clean_enriched/flights           (Parquet particionado por mes)
-
-Pasos:
-  1. Aeropuertos (IATA): coordenadas y zona horaria de origen y destino.
-  2. UTC: sched_dep_utc = hora programada local -> UTC con la zona del aeropuerto de origen;
-          sched_arr_utc = sched_dep_utc + duracion programada.
-  3. Clima: estacion del aeropuerto de origen (con correcciones del YAML) + fecha del vuelo.
-            Unidades ya convertidas a metricas por fuentes.py.
-  4. Conciliacion: la union NO debe cambiar el numero de filas.
-
-Uso:
-  (desde la raiz del proyecto)
-  spark-submit --py-files lib/fuentes.py jobs/02_enriquecimiento.py --base $DATALAKE \
-      --config config 2>logs/spark.log | tee logs/enriquecimiento.txt
+se usa en spark-submit --py-files lib/fuentes.py jobs/02_enriquecimiento.py --base $DATALAKE --config config
 """
 import argparse
 import os
@@ -25,7 +11,6 @@ import time
 
 from pyspark.sql import SparkSession, functions as F
 
-# fuentes.py vive en lib/. En YARN/EMR tambien se manda con --py-files lib/fuentes.py
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
 from fuentes import cargar_config, leer_fuente  # noqa: E402
 
@@ -50,7 +35,7 @@ def mapa_literal(dic, clave_entera=False):
 
 def main(base, cfg_dir):
     spark = (SparkSession.builder.appName("enriquecimiento_vuelos")
-             .config("spark.sql.session.timeZone", "UTC")          # parseo y UTC deterministas
+             .config("spark.sql.session.timeZone", "UTC")
              .config("spark.sql.ansi.enabled", "false")
              .config("spark.sql.legacy.timeParserPolicy", "CORRECTED")
              .config("spark.sql.shuffle.partitions", "24").getOrCreate())
@@ -83,7 +68,7 @@ def main(base, cfg_dir):
         v.filter(F.col("origin_tz").isNull()).groupBy("origin_code").count().orderBy(F.desc("count")).show(10)
 
     banner("PASO 3: Normalizacion a UTC")
-    log("Por que: crs_dep_time es hora LOCAL del aeropuerto; sin UTC no se pueden comparar vuelos entre zonas\n"
+    log("crs_dep_time viene en hora local; se pasa a UTC para comparar entre zonas\n"
         "ni unir con eventos en tiempo real.")
     hhmm = F.lpad(F.col("crs_dep_time").cast("int").cast("string"), 4, "0")
     local = F.to_timestamp(F.concat_ws(" ", F.date_format(F.to_date("flight_date"), "yyyy-MM-dd"), hhmm),

@@ -1,12 +1,6 @@
 """
-prueba.py - Manda 20 vuelos de diciembre a la API y compara la probabilidad con la que calculo EMR.
-
-Si la API esta bien armada, la probabilidad debe ser la misma que la de predicciones.parquet
-(mismo modelo + misma funcion preparar()).
-
-Uso (con la API corriendo en otra terminal, desde la raiz del repo):
-  python api/prueba.py
-Variables opcionales: API_URL (por defecto http://localhost:8000), CARPETA_MODELO (por defecto compartir)
+prueba.py - manda 20 vuelos de diciembre a la API y compara con lo que calculo EMR.
+uso (con la API corriendo): python api/prueba.py
 """
 import glob
 import os

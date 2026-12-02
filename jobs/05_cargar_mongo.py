@@ -2,8 +2,7 @@
 05_cargar_mongo.py - Carga a MongoDB las predicciones, los agregados y las metricas del modelo,
 leyendo directo del data lake (S3).
 
-La conexion se lee de un archivo .env guardado en S3 (no va en el codigo ni en los argumentos).
-Uso: python jobs/05_cargar_mongo.py --base s3://BUCKET/datalake --env s3://BUCKET/secrets/mongo.env
+python jobs/05_cargar_mongo.py --base s3://BUCKET/datalake --env s3://BUCKET/secrets/mongo.env
 """
 import argparse
 import glob

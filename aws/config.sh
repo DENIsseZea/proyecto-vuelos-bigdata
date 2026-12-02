@@ -1,5 +1,5 @@
 #!/bin/bash
-# config.sh - Variables de AWS. Para usar otro bucket:  BUCKET=otro-nombre ./aws/levantar.sh
+# config.sh - variables de AWS. Para usar otro bucket:  BUCKET=otro-nombre ./aws/levantar.sh
 export BUCKET="${BUCKET:-vuelos-datalake-itc-2026}"
 export AWS_DEFAULT_REGION="${AWS_DEFAULT_REGION:-us-east-1}"
 export S3="s3://$BUCKET"
